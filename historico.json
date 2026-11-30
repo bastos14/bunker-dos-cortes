@@ -1,0 +1,34 @@
+{
+  "cortes": [
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 21320.0,
+      "fim_s": 21355.0,
+      "titulo": "Tem um jacaré albino, chat! #allanstag",
+      "legenda": "Olha o susto que o Allan tomou com um jacaré albino no meio do mato 😱🐊 #allanstag #gta #gtarp #cortes",
+      "data": "2026-12-01",
+      "hora": "12:00",
+      "status": "enviado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 24095.0,
+      "fim_s": 24130.0,
+      "titulo": "É a pior live do mundo #allanstag",
+      "legenda": "Quando o jogo te prende e você já desistiu da live 😂 \"é a pior live do mundo, a minha\" #allanstag #gta #gtarp #cortes",
+      "data": "2026-12-01",
+      "hora": "19:00",
+      "status": "enviado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 22475.0,
+      "fim_s": 22510.0,
+      "titulo": "Caranguejo gigante (gore)",
+      "legenda": "",
+      "data": "",
+      "hora": "",
+      "status": "descartado"
+    }
+  ]
+}
