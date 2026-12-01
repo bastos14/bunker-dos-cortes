@@ -29,6 +29,66 @@
       "data": "",
       "hora": "",
       "status": "descartado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 21145.0,
+      "fim_s": 21180.0,
+      "titulo": "Zero? Não faz isso comigo! #allanstag",
+      "legenda": "Perguntou pro chat de 0 a 10 quão perto estava do easter egg... e ouviu \"zero\" 😂🌴 #allanstag #gta #gtarp #cortes",
+      "data": "2026-12-02",
+      "hora": "12:00",
+      "status": "enviado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 10466.0,
+      "fim_s": 10501.0,
+      "titulo": "Olha essa Ferrari, moleque! #allanstag",
+      "legenda": "Não dá pra vender esse carro, olha a velocidade 🏎️🔥 #allanstag #gta #gtarp #cortes",
+      "data": "2026-12-02",
+      "hora": "19:00",
+      "status": "enviado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 23919.0,
+      "fim_s": 23954.0,
+      "titulo": "Como é que empurra, chat? #allanstag",
+      "legenda": "Preso no mato pedindo ajuda pro chat: \"como é que empurra mesmo?\" 😅 #allanstag #gta #gtarp #cortes",
+      "data": "2026-12-03",
+      "hora": "12:00",
+      "status": "enviado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 28447.0,
+      "fim_s": 28482.0,
+      "titulo": "Quem tá acordadão no chat?",
+      "legenda": "",
+      "data": "",
+      "hora": "",
+      "status": "descartado"
+    },
+    {
+      "vod": "01a21a25-4d70-7e96-8abd-5871c1a68460",
+      "inicio_s": 11515.0,
+      "fim_s": 11550.0,
+      "titulo": "Dêem bom dia pro rapaz!",
+      "legenda": "",
+      "data": "",
+      "hora": "",
+      "status": "descartado"
+    },
+    {
+      "vod": "01a20a34-9178-753f-a8fc-df2434137eb9",
+      "inicio_s": 34239.0,
+      "fim_s": 34274.0,
+      "titulo": "Matei um gato? Putz!",
+      "legenda": "",
+      "data": "",
+      "hora": "",
+      "status": "descartado"
     }
   ]
 }
