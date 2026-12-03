@@ -34,3 +34,23 @@ streamers:
         - {vod: "01a1ee39-7f60-75b9-83f6-02990a1a010a", ate_s: 11700, camera: {x: 0.761, y: 0.022, w: 0.226, h: 0.222}}
       camera: {x: 0.761, y: 0.388, w: 0.226, h: 0.224}   # padrão (depois de 3h10)
       jogo:   {x: 0.17,  y: 0.0,   h: 1.0}               # faixa central do jogo; a largura sai da proporção da área de baixo
+
+  brabox:
+    nome: Brabox
+    canal: https://kick.com/brabox
+    plataforma: kick
+    status_permissao: aprovado
+    fonte_da_permissao: >
+      Campeonato de Cortes - Brabox (Viewx), regras enviadas pelo Gabriel em 2026-12-03 (PDF da aba Regras).
+      Premiação R$ 10.000. Participação do Gabriel confirmada por ele no chat.
+    regras_da_campanha:
+      conteudo_a_partir_de: "2026-07-25"      # só lives do Brabox realizadas a partir de 25/07/2026 (pós copa)
+      hashtag_no_titulo: "#brabox"
+      marca_dagua_obrigatoria: "kick.com/brabox"   # DENTRO do corte (não na legenda nem no título)
+      marcar_perfil_oficial: true             # marcar o @ oficial do Brabox em todos os cortes (descrição/legenda). @ exato: PENDENTE
+      perfil_oficial_arroba: ""               # preencher com o @ confirmado pelo Gabriel
+      grupo_whatsapp_obrigatorio: true        # ação manual do Gabriel: entrar no grupo oficial
+      periodo: {inicio: "2026-12-03", fim: "2027-01-03", ranking_final: "2027-01-05"}
+      # O PDF trouxe só a aba "Regras principais". As regras detalhadas (numeradas, como as do Allan) ainda NÃO foram recebidas;
+      # até lá valem as mesmas proibições-padrão do pipeline (sem marcas/apostas/links, sem repetir trecho, pt-BR, sem família).
+    # layout: PENDENTE. Preciso de um print da live para calibrar câmera e jogo (cada streamer tem posição diferente).

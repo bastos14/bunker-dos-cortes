@@ -193,7 +193,10 @@ def main():
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config, encoding="utf-8"))
     st = yaml.safe_load(open(a.streamers, encoding="utf-8"))["streamers"][a.streamer]
-    lay = st["layout"]; ed = cfg["edicao"]; camp = cfg["campanha"]
+    lay = st["layout"]; ed = cfg["edicao"]; camp = dict(cfg["campanha"])
+    rc = st.get("regras_da_campanha") or {}   # hashtag e marca d'água valem por streamer/campeonato
+    if rc.get("hashtag_no_titulo"): camp["hashtag_obrigatoria"] = rc["hashtag_no_titulo"]
+    if rc.get("marca_dagua_obrigatoria"): camp["marca_dagua_texto"] = rc["marca_dagua_obrigatoria"]
     manual = yaml.safe_load(open(a.titulos, encoding="utf-8")) or {} if os.path.exists(a.titulos) else {}
     gat = compila_gatilhos(cfg["picos"]["palavras_gatilho"])
     logo = None
