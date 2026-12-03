@@ -4,8 +4,8 @@ campanha:
   marca_dagua_texto: "kick.com/allanstag"   # obrigatória, o corte todo, legível
   idioma_textos: pt-BR                 # regra 12: sem títulos/hashtags em outro idioma
 corte:
-  duracao_min_s: 20
-  duracao_max_s: 45
+  duracao_min_s: 15
+  duracao_max_s: 30
   formato: "9:16"
 # REGRA 17: qualquer marca/logo sobreposto precisa de autorização prévia da organização.
 # Fica DESLIGADA nos cortes do campeonato até o Gabriel receber o OK do administrador.
@@ -21,7 +21,7 @@ redes_de_saida: [tiktok, shorts]       # Facebook NUNCA (Creator Fast Track)
 narracao:
   ativa: false                         # voz sintética: manter OFF no campeonato (regra 14, a confirmar)
 picos:
-  janela_s: 35            # tamanho da janela candidata (dentro de 20-45 s)
+  janela_s: 24            # cortes curtos: o Studio mostrou tempo médio de 7-12 s em vídeos de 36-41 s
   passo_s: 5
   top_n: 10
   whisper_modelo: small
