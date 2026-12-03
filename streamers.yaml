@@ -53,4 +53,7 @@ streamers:
       periodo: {inicio: "2026-12-03", fim: "2027-01-03", ranking_final: "2027-01-05"}
       # O PDF trouxe só a aba "Regras principais". As regras detalhadas (numeradas, como as do Allan) ainda NÃO foram recebidas;
       # até lá valem as mesmas proibições-padrão do pipeline (sem marcas/apostas/links, sem repetir trecho, pt-BR, sem família).
-    # layout: PENDENTE. Preciso de um print da live para calibrar câmera e jogo (cada streamer tem posição diferente).
+    # Calibrado pelo print da live de 03/12 (VOD 01a1eff4, 10:33): webcam no canto direito, parte de cima, colada na borda.
+    layout:
+      camera: {x: 0.753, y: 0.176, w: 0.245, h: 0.240}
+      jogo:   {x: 0.17,  y: 0.0,   h: 1.0}
