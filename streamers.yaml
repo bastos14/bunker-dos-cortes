@@ -47,8 +47,8 @@ streamers:
       conteudo_a_partir_de: "2026-07-25"      # só lives do Brabox realizadas a partir de 25/07/2026 (pós copa)
       hashtag_no_titulo: "#brabox"
       marca_dagua_obrigatoria: "kick.com/brabox"   # DENTRO do corte (não na legenda nem no título)
-      marcar_perfil_oficial: true             # marcar o @ oficial do Brabox em todos os cortes (descrição/legenda). @ exato: PENDENTE
-      perfil_oficial_arroba: ""               # preencher com o @ confirmado pelo Gabriel
+      marcar_perfil_oficial: true             # marcar o @ oficial do Brabox em todos os cortes (descrição/legenda). no TikTok: ver perfil_oficial_arroba
+      perfil_oficial_arroba: "@loud_braboxp"   # TikTok oficial (print enviado pelo Gabriel em 03/12/2026)
       grupo_whatsapp_obrigatorio: true        # ação manual do Gabriel: entrar no grupo oficial
       periodo: {inicio: "2026-12-03", fim: "2027-01-03", ranking_final: "2027-01-05"}
       # O PDF trouxe só a aba "Regras principais". As regras detalhadas (numeradas, como as do Allan) ainda NÃO foram recebidas;
