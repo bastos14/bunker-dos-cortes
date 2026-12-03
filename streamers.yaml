@@ -57,3 +57,33 @@ streamers:
     layout:
       camera: {x: 0.753, y: 0.176, w: 0.245, h: 0.240}
       jogo:   {x: 0.17,  y: 0.0,   h: 1.0}
+
+  canaltri:
+    nome: Canal Tri
+    canal: https://www.youtube.com/@CanalTriOficial
+    plataforma: youtube
+    status_permissao: aprovado
+    fonte_da_permissao: >
+      Campeonato de Cortes - Canal Tri (Viewx), regras completas (25 itens) enviadas pelo Gabriel em 2026-12-03.
+      Premiação R$ 10.000 (ranking por visualização). Participação do Gabriel confirmada por ele no chat.
+    regras_da_campanha:
+      conteudo_a_partir_de: "2000-01-01"   # as regras não limitam a data do vídeo de origem (só "conteúdo do canal"); confirmar com o administrador
+      exige_participacao_ativa_do_streamer: false
+      hashtag_no_titulo: "#canaltri"
+      marca_dagua_obrigatoria: ""          # NÃO há marca d'água obrigatória (e sem marca própria sem autorização)
+      marcar_perfil_oficial: true          # regra 2: marcar o @ oficial em todos os cortes
+      perfil_oficial_arroba: "@CanalTriOficial"   # PDF resumo também lista @canaltrioficial e @canaltri
+      grupo_whatsapp_obrigatorio: true     # ação manual do Gabriel
+      plataformas_permitidas: [instagram, tiktok, youtube, facebook, x]   # no pipeline, Facebook segue NUNCA (decisão do Gabriel)
+      formato: vertical (Reels, TikTok, Shorts); imagens no TikTok também contam
+      periodo: {inicio: "2026-11-30 20:00", fim: "2026-12-30 23:59", ranking_final: "2027-01-01 12:00"}
+      proibido:
+        - cortes feitos exclusivamente por plataformas de IA, como Opus Clip (regra 12)
+        - repetir vídeo na mesma plataforma; mesmo trecho só com mudança significativa na edição (13)
+        - links de venda, afiliados ou URLs promocionais de terceiros (15)
+        - baixar vídeo de outro competidor ou pegar reels/TikToks que o Canal Tri postou (16, 19)
+        - spam: mesmo corte com mudança superficial, dividir um trecho em vários sem sentido próprio, vídeos quase idênticos (18)
+        - títulos/legendas/hashtags aleatórios, descontextualizados ou em outro idioma; relação direta com o corte (23, 24)
+        - distorcer/editar para prejudicar a imagem dos participantes do canal; conteúdo fora de contexto (9)
+        - collabs no Instagram entre participantes (11); comprar engajamento (10); repostar o próprio vídeo no X e fixar links no X (20, 21)
+    # layout: PENDENTE (vídeo horizontal de YouTube, sem webcam fixa). Definir após ver o vídeo (fundo desfocado + vídeo centralizado + faixa de título).

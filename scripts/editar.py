@@ -79,7 +79,8 @@ Style: Marca,{fonte},46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,
 [Events]
 Format: Layer,Start,End,Name,Style,MarginL,MarginR,MarginV,Effect,Text"""]
     fim = ass_t(dur)
-    linhas.append(f"Dialogue: 2,{ass_t(0)},{fim},,Marca,0,0,0,,{{\\pos({W//2},{ed['marca_dagua_y']})}}{marca}")
+    if marca:
+        linhas.append(f"Dialogue: 2,{ass_t(0)},{fim},,Marca,0,0,0,,{{\\pos({W//2},{ed['marca_dagua_y']})}}{marca}")
     if frase:
         cx = W // 2 + (ed.get("logo_largura", 200) // 2 + 20 if logo else 0)
         linhas_f = textwrap.wrap(frase.upper(), 14 if logo else 19)[:3]
@@ -196,7 +197,7 @@ def main():
     lay = st["layout"]; ed = cfg["edicao"]; camp = dict(cfg["campanha"])
     rc = st.get("regras_da_campanha") or {}   # hashtag e marca d'água valem por streamer/campeonato
     if rc.get("hashtag_no_titulo"): camp["hashtag_obrigatoria"] = rc["hashtag_no_titulo"]
-    if rc.get("marca_dagua_obrigatoria"): camp["marca_dagua_texto"] = rc["marca_dagua_obrigatoria"]
+    if "marca_dagua_obrigatoria" in rc: camp["marca_dagua_texto"] = rc["marca_dagua_obrigatoria"] or ""   # vazio = sem marca d'água
     manual = yaml.safe_load(open(a.titulos, encoding="utf-8")) or {} if os.path.exists(a.titulos) else {}
     gat = compila_gatilhos(cfg["picos"]["palavras_gatilho"])
     logo = None
