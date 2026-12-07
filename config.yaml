@@ -5,7 +5,7 @@ campanha:
   idioma_textos: pt-BR                 # regra 12: sem títulos/hashtags em outro idioma
 corte:
   duracao_min_s: 15
-  duracao_max_s: 30
+  duracao_max_s: 120
   formato: "9:16"
 # REGRA 17: marca/logo sobreposto exige autorização da organização. LIGADA em 2026-12-07 por decisão do Gabriel
 # ("vai ser com logo, sem problemas"); a responsabilidade pela autorização é dele. Para voltar ao modo sem logo: ativa: false.
@@ -24,6 +24,13 @@ picos:
   janela_s: 24            # cortes curtos: o Studio mostrou tempo médio de 7-12 s em vídeos de 36-41 s
   passo_s: 5
   top_n: 10
+  longo:                  # assunto que se alonga vira corte de 1-2 min (decisão do Gabriel, 2026-12-07)
+    ativo: true
+    max_s: 120
+    min_s: 50             # só vira 'longo' se a sequência alta tiver pelo menos isso
+    min_ratio: 0.7        # janelas vizinhas com nota >= 70% do pico entram no corte
+    min_nota: 50          # pico com nota abaixo disso nunca estende (nota vai de 0 a 100)
+    min_vizinha: 35       # vizinha com nota abaixo disso nunca entra
   whisper_modelo: small
   pesos_com_chat:  {chat: 0.35, audio: 0.30, texto: 0.35}
   pesos_sem_chat:  {audio: 0.45, texto: 0.55}

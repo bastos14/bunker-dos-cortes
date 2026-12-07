@@ -163,22 +163,35 @@ def seleciona(ini, nota, s_audio, s_texto, s_chat, detalhe, tem_chat, estouro, o
         if any(abs(a - ini[j]) < jan for j in escolhidos):  # sem sobreposição
             continue
         ini_s, fim_s = float(a), float(a + jan)
+        maxlen = 45
+        lg = cfg.get("longo") or {}
+        if lg.get("ativo"):   # assunto que se alonga: estende enquanto a nota das janelas vizinhas segue alta
+            lim, rel = float(lg.get("max_s", 120)), float(lg.get("min_ratio", 0.7))
+            lo = hi = i
+            piso = max(rel * nota[i], float(lg.get("min_vizinha", 35)))   # nota 0-100: vizinha fraca nunca entra
+            pode = nota[i] >= float(lg.get("min_nota", 50))               # pico fraco nunca estende
+            while pode and hi + 1 < len(ini) and nota[hi + 1] >= piso and ini[hi + 1] + jan - ini[lo] <= lim:
+                hi += 1
+            while pode and lo > 0 and nota[lo - 1] >= piso and ini[hi] + jan - ini[lo - 1] <= lim:
+                lo -= 1
+            if ini[hi] + jan - ini[lo] >= float(lg.get("min_s", 50)):
+                ini_s, fim_s, maxlen = float(ini[lo]), float(ini[hi] + jan), lim
         # ajusta aos limites de frase da transcrição (até 8 s) mantendo 20-45 s
         for s in segmentos:
             if s["inicio"] <= ini_s < s["fim"] and ini_s - s["inicio"] <= 8:
                 ini_s = s["inicio"]
             if s["inicio"] < fim_s <= s["fim"] and s["fim"] - fim_s <= 8:
                 fim_s = s["fim"]
-        fim_s = min(fim_s, ini_s + 45, dur)
+        fim_s = min(fim_s, ini_s + maxlen, dur)
         if fim_s - ini_s < 20:
             fim_s = min(ini_s + 20, dur)
         if any(ini_s < q[1] + 8 and fim_s > q[0] - 8 for q in ocupados):  # mesmo momento já listado
             continue
         ocupados.append((ini_s, fim_s)); escolhidos.append(i)
-        sl = estouro[int(a): int(a + jan)]
+        sl = estouro[int(ini_s): int(fim_s)]
         res.append({
             "inicio_s": round(ini_s + offset, 2), "fim_s": round(fim_s + offset, 2),
-            "duracao_s": round(fim_s - ini_s, 2), "nota": round(float(nota[i]), 1),
+            "duracao_s": round(fim_s - ini_s, 2), "longo": fim_s - ini_s > 45, "nota": round(float(nota[i]), 1),
             "motivo": motivo(i, s_audio, s_texto, s_chat, detalhe[i], tem_chat, float(sl.max()) if len(sl) else 0.0),
             "palavroes": detalhe[i]["palavroes"], "movimento": None if detalhe[i]["movimento"] is None else round(detalhe[i]["movimento"], 2),
             "sinais": {"audio": round(float(s_audio[i]), 2), "texto": round(float(s_texto[i]), 2),
