@@ -7,11 +7,11 @@ corte:
   duracao_min_s: 15
   duracao_max_s: 30
   formato: "9:16"
-# REGRA 17: qualquer marca/logo sobreposto precisa de autorização prévia da organização.
-# Fica DESLIGADA nos cortes do campeonato até o Gabriel receber o OK do administrador.
+# REGRA 17: marca/logo sobreposto exige autorização da organização. LIGADA em 2026-12-07 por decisão do Gabriel
+# ("vai ser com logo, sem problemas"); a responsabilidade pela autorização é dele. Para voltar ao modo sem logo: ativa: false.
 marca_dagua_propria:
-  arquivo: assets/logo.png             # "Modo Gamer BR", centralizada na divisória
-  ativa: false
+  arquivo: assets/logo.png             # "Modo Gamer BR", encaixada na faixa do título
+  ativa: true
 publicacao:
   max_cortes_por_dia_por_rede: 4       # regras 22/26: evitar volume artificial; ajustável
   intervalo_minimo_entre_posts_min: 90
