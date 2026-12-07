@@ -89,7 +89,7 @@ edicao_irl:               # modo irl (lives de rua/viagem): quadro 16:9 inteiro 
   minicam:                # calibrado pelo print da live (frações do quadro inteiro)
     x: 0.0102             # borda esquerda
     y: 0.577              # borda de cima
-    borda_dir: 0.4037     # borda direita
-    borda_base: 0.966     # borda de baixo
+    borda_dir: 0.41       # borda direita (o detector procura +-1,5% em volta e usa a posição medida)
+    borda_base: 0.978     # borda de baixo (live do sumô: 0,978; print do carro: 0,966; procura +-2%)
     pad: 0.004            # margem interna para não pegar a moldura
     cena_x: 0.412         # a cena principal embaixo usa o que está à direita da minicâmera

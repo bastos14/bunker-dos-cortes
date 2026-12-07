@@ -46,8 +46,8 @@ def transcreve(video, modelo):
 def escolhe_frase(segs, gat, max_pal):
     melhor, nota = None, -1
     for s in segs:
-        if len(s["texto"].split()) < 3:
-            continue
+        if len(s["texto"].split()) < 3 or any(PALAVROES.match(re.sub(r"[^\wÀ-ÿ]", "", w)) for w in s["texto"].split()):
+            continue   # frase de abertura nunca leva palavrão
         pts, _ = pontos_texto(s["texto"], gat)
         pts += min(len(s["texto"].split()), 12) * 0.02 - s["inicio"] * 0.005   # desempate: mais cedo e mais completa
         if pts > nota:
@@ -184,23 +184,33 @@ def minicam_por_amostra(video, mc, crop=None, fps=2, larg=960):
     n = len(q) // (larg * alt)
     fr = q[: n * larg * alt].reshape(n, alt, larg)
     X = lambda f: int(f * larg); Y = lambda f: int(f * alt)
+    jd, jb = mc.get("janela_dir", 0.015), mc.get("janela_base", 0.02)
     out = []
     for a in fr:
-        d = _borda_v(a, X(mc["borda_dir"]), Y(mc["y"] + 0.07), Y(mc["borda_base"] - 0.07))
-        b = _borda_h(a, Y(mc["borda_base"]), X(mc["x"] + 0.03), X(mc["borda_dir"] - 0.03))
-        out.append(d >= 0.6 and b >= 0.5)
+        d, xd = max((_borda_v(a, x, Y(mc["y"] + 0.07), Y(mc["borda_base"] - 0.07)), x)
+                    for x in range(X(mc["borda_dir"] - jd), X(mc["borda_dir"] + jd) + 1))
+        bb, yb = max((_borda_h(a, y, X(mc["x"] + 0.03), X(mc["borda_dir"] - 0.03)), y)
+                     for y in range(Y(mc["borda_base"] - jb), min(Y(mc["borda_base"] + jb), alt - 7) + 1))
+        out.append((d >= 0.6 and bb >= 0.5, xd / larg, yb / alt))
     return out
 
 def tipo_do_corte(video, ir):
-    """'pip' = minicâmera o corte todo | 'cheio' = sem minicâmera o corte todo | 'misto' = trocou no meio (cai no seguro: cheio)."""
+    """'pip' = minicâmera o corte todo | 'cheio' = sem minicâmera o corte todo | 'misto' = trocou no meio (cai no seguro: quadro inteiro).
+    Devolve também a posição MEDIDA da borda direita e da base da minicâmera (varia um pouco de live para live)."""
     iw, ih, _ = sonda(video)
-    amostras = minicam_por_amostra(video, ir["minicam"], borda_util(video, iw, ih))
-    if not amostras:
-        return "cheio", 0.0
-    f = sum(amostras) / len(amostras)
-    return ("pip" if f >= 0.9 else "cheio" if f <= 0.1 else "misto"), f
+    am = minicam_por_amostra(video, ir["minicam"], borda_util(video, iw, ih))
+    if not am:
+        return "cheio", 0.0, None
+    import statistics
+    bruto = [x[0] for x in am]
+    h = 3   # maioria numa janela de 7 amostras (~3,5 s): ignora oscilação do detector, mantém trocas reais de layout
+    suave = [sum(bruto[max(0, i - h): i + h + 1]) * 2 > len(bruto[max(0, i - h): i + h + 1]) for i in range(len(bruto))]
+    f = sum(suave) / len(suave)
+    com = [x for x, ok in zip(am, suave) if ok]
+    geo = (statistics.median(x[1] for x in com), ir["minicam"]["borda_base"]) if com else None   # só a borda direita é medida
+    return ("pip" if f >= 0.9 else "cheio" if f <= 0.1 else "misto"), f, geo
 
-def grafo_irl_pip(video, ed, ir):
+def grafo_irl_pip(video, ed, ir, geo=None):
     """Minicâmera ampliada em cima, cena principal (sem a área da minicâmera) embaixo, como o layout do GTA."""
     W, H, top = ed["largura"], ed["altura"], ed["topo_altura"]
     bot = H - top
@@ -208,15 +218,16 @@ def grafo_irl_pip(video, ed, ir):
     b = borda_util(video, iw, ih)
     fw, fh, fx, fy = b if b else (iw, ih, 0, 0)
     m = ir["minicam"]
+    bd, bb = geo if geo else (m["borda_dir"], m["borda_base"])   # posição medida neste corte
     mx, my = par(m["x"] * fw + m["pad"] * fw), par(m["y"] * fh + m["pad"] * fh)
-    mw, mh = par((m["borda_dir"] - m["x"] - 2 * m["pad"]) * fw), par((m["borda_base"] - m["y"] - 2 * m["pad"]) * fh)
-    sx = par(m["cena_x"] * fw); sw = par(fw - sx)
+    mw, mh = par((bd - m["x"] - 2 * m["pad"]) * fw), par((bb - m["y"] - 2 * m["pad"]) * fh)
+    sx = par((bd + 0.008) * fw); sw = par(fw - sx)
     return (f"[0:v]crop={fw}:{fh}:{fx}:{fy},split=2[a][b];"
             f"[a]crop={mw}:{mh}:{mx}:{my},scale={W}:{top}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{top},unsharp=5:5:0.7[t];"
             f"[b]crop={sw}:{fh}:{sx}:0,scale={W}:{bot}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{bot}[g];"
             f"[t][g]vstack[v]")
 
-def grafo_irl(video, ed, ir):
+def grafo_irl(video, ed, ir, inteiro=False):
     """IRL sem minicâmera: quadro ampliado 4:3 (corta as laterais; cheio_x = posição do recorte) centralizado sobre fundo desfocado."""
     W, H = ed["largura"], ed["altura"]
     iw, ih, _ = sonda(video)
@@ -226,16 +237,16 @@ def grafo_irl(video, ed, ir):
     return (f"[0:v]{cr}split=2[a][b];"
             f"[a]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur={ir.get('desfoque', '8:3')},"
             f"eq=brightness={ir.get('brilho', -0.12)}:saturation=1.1,scale={W}:{H}:flags=bicubic[bg];"
-            f"[b]scale=-2:{ir['cheio_altura']}:flags=lanczos,"
-            f"crop={W}:{ir['cheio_altura']}:(iw-{W})*{ir.get('cheio_x', 0.5)}:0[fg];"
+            + (f"[b]scale={W}:-2:flags=lanczos[fg];" if inteiro else
+               f"[b]scale=-2:{ir['cheio_altura']}:flags=lanczos,crop={W}:{ir['cheio_altura']}:(iw-{W})*{ir.get('cheio_x', 0.5)}:0[fg];") +
             f"[bg][fg]overlay=0:{ir['video_y']}[v]")
 
-def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", ir=None, tipo="cheio"):
+def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", ir=None, tipo="cheio", geo=None):
     W, H, top = ed["largura"], ed["altura"], ed["topo_altura"]
     bot = H - top
     iw, ih, _ = sonda(video)
     if ir:
-        g = grafo_irl_pip(video, ed, ir) if tipo == "pip" else grafo_irl(video, ed, ir)
+        g = grafo_irl_pip(video, ed, ir, geo) if tipo == "pip" else grafo_irl(video, ed, ir, inteiro=(tipo == "misto"))
     else:
         c = camera_do_trecho(lay, inicio_s, vod); j = lay["jogo"]
         cw, ch = par(c["w"] * iw), par(c["h"] * ih)
@@ -317,9 +328,9 @@ def main():
                         "-o", f"tmp/{n}.%(ext)s", a.vod], check=True)
         _, _, dur = sonda(bruto)
         print(f"   start_time vídeo/áudio: {inicios(bruto)} | formato baixado: {os.path.getsize(bruto)//1024} KB", flush=True)
-        tipo = "cheio"
+        tipo, geo = "cheio", None
         if ir:
-            tipo, frac = tipo_do_corte(bruto, ir)
+            tipo, frac, geo = tipo_do_corte(bruto, ir)
             ed = ed_pip if tipo == "pip" else ed_irl
             print(f"   layout IRL do corte: {tipo} (minicâmera em {frac:.0%} das amostras)", flush=True)
         segs = transcreve(bruto, ed["whisper_modelo_legenda"])
@@ -329,14 +340,14 @@ def main():
                 ed2 = {**ed, "audio_atraso_s": d}
                 assd = f"tmp/{n}_{d:+.2f}.ass"
                 open(assd, "w", encoding="utf-8").write(gera_ass(cfg, ed2, segs, frase, dur, camp["marca_dagua_texto"], desloc=d, logo=bool(logo)))
-                renderiza(bruto, assd, f"{a.saida}/calibra_{n}_atraso{d:+.2f}.mp4", lay, ed2, logo, p["inicio_s"], max_s=14, vod=a.vod, ir=ir, tipo=tipo)
+                renderiza(bruto, assd, f"{a.saida}/calibra_{n}_atraso{d:+.2f}.mp4", lay, ed2, logo, p["inicio_s"], max_s=14, vod=a.vod, ir=ir, tipo=tipo, geo=geo)
             os.remove(bruto)
             continue
         ass = f"tmp/{n}.ass"
         open(ass, "w", encoding="utf-8").write(gera_ass(cfg, ed, segs, frase, dur, camp["marca_dagua_texto"],
                                                         desloc=float(ed.get("audio_atraso_s", 0) or 0), logo=bool(logo)))
         out = f"{a.saida}/corte_{n}.mp4"
-        renderiza(bruto, ass, out, lay, ed, logo, p["inicio_s"], vod=a.vod, ir=ir, tipo=tipo)
+        renderiza(bruto, ass, out, lay, ed, logo, p["inicio_s"], vod=a.vod, ir=ir, tipo=tipo, geo=geo)
         titulo = (frase[:1].upper() + frase[1:] if frase else "Momento da live") + " " + camp["hashtag_obrigatoria"]
         manifesto.append({"id": p["id"], "arquivo": out, "vod": a.vod, "inicio_s": p["inicio_s"], "fim_s": p["fim_s"],
                           "duracao_s": round(dur, 1), "frase": frase, "titulo": titulo, "nota": p.get("nota"),
