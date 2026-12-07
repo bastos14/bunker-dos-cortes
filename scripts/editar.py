@@ -109,7 +109,10 @@ Format: Layer,Start,End,Name,Style,MarginL,MarginR,MarginV,Effect,Text"""]
             if f <= ini:
                 continue
             txt = " ".join((f"{{\\c&H{dest}&}}{q['w'].upper()}{{\\c&HFFFFFF&}}" if j == k else q["w"].upper()) for j, q in enumerate(b))
-            linhas.append(f"Dialogue: 0,{ass_t(ini)},{ass_t(f)},,Legenda,0,0,0,,{txt}")
+            nchar = len(" ".join(q["w"] for q in b))
+            fs = int(min(76, 980 / (0.66 * max(nchar, 1))))   # bloco longo diminui a fonte para caber na largura (1080 px)
+            tam = f"{{\\fs{fs}}}" if fs < 76 else ""
+            linhas.append(f"Dialogue: 0,{ass_t(ini)},{ass_t(f)},,Legenda,0,0,0,,{tam}{txt}")
     return "\n".join(linhas) + "\n"
 
 def sonda(video):
