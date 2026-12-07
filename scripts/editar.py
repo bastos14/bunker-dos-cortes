@@ -217,8 +217,7 @@ def grafo_irl_pip(video, ed, ir):
             f"[t][g]vstack[v]")
 
 def grafo_irl(video, ed, ir):
-    """IRL: o quadro 16:9 INTEIRO (inclui a minicâmera, se houver) centralizado sobre um fundo desfocado do próprio vídeo.
-    Nada é recortado, então os dois layouts da live saem iguais, sem detectar qual está ativo."""
+    """IRL sem minicâmera: quadro ampliado 4:3 (corta as laterais; cheio_x = posição do recorte) centralizado sobre fundo desfocado."""
     W, H = ed["largura"], ed["altura"]
     iw, ih, _ = sonda(video)
     b = borda_util(video, iw, ih)
@@ -227,7 +226,8 @@ def grafo_irl(video, ed, ir):
     return (f"[0:v]{cr}split=2[a][b];"
             f"[a]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur={ir.get('desfoque', '8:3')},"
             f"eq=brightness={ir.get('brilho', -0.12)}:saturation=1.1,scale={W}:{H}:flags=bicubic[bg];"
-            f"[b]scale={W}:-2:flags=lanczos[fg];"
+            f"[b]scale=-2:{ir['cheio_altura']}:flags=lanczos,"
+            f"crop={W}:{ir['cheio_altura']}:(iw-{W})*{ir.get('cheio_x', 0.5)}:0[fg];"
             f"[bg][fg]overlay=0:{ir['video_y']}[v]")
 
 def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", ir=None, tipo="cheio"):
