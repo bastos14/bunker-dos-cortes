@@ -73,3 +73,11 @@ edicao_irl:               # modo irl (lives de rua/viagem): quadro 16:9 inteiro 
   marca_dagua_y: 320      # marca d'água do campeonato, acima da faixa (fora da barra superior do app)
   desfoque: "8:3"         # boxblur do fundo (feito em 1/4 da resolução)
   brilho: -0.12
+  pip_topo: 608           # altura da minicâmera ampliada quando há minicâmera (resto = cena principal)
+  minicam:                # calibrado pelo print da live (frações do quadro inteiro)
+    x: 0.0102             # borda esquerda
+    y: 0.577              # borda de cima
+    borda_dir: 0.4037     # borda direita
+    borda_base: 0.966     # borda de baixo
+    pad: 0.004            # margem interna para não pegar a moldura
+    cena_x: 0.412         # a cena principal embaixo usa o que está à direita da minicâmera

@@ -164,6 +164,58 @@ def borda_util(video, iw, ih):
         return None
     return w, h, x, y
 
+def _borda_v(a, x, y0, y1, lim=22):
+    return max((abs(a[y0:y1, x + k - 3].astype(int) - a[y0:y1, x + k + 3].astype(int)) > lim).mean() for k in range(-3, 4))
+
+def _borda_h(a, y, x0, x1, lim=22):
+    return max((abs(a[y + k - 3, x0:x1].astype(int) - a[y + k + 3, x0:x1].astype(int)) > lim).mean() for k in range(-3, 4))
+
+def minicam_por_amostra(video, mc, crop=None, fps=2, larg=960):
+    """True/False por amostra: a minicâmera está na tela? Procura as bordas RETAS do retângulo (direita e base) nas posições
+    calibradas pelo print da live; cena comum quase nunca tem borda reta no mesmo lugar por 60% da altura."""
+    import numpy as np
+    iw, ih, _ = sonda(video)
+    cw, ch = (crop[0], crop[1]) if crop else (iw, ih)
+    alt = par(larg * ch / cw)
+    cr = f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]}," if crop else ""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", video, "-an", "-vf", f"{cr}fps={fps},scale={larg}:{alt},format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True, check=True)
+    q = np.frombuffer(r.stdout, dtype=np.uint8)
+    n = len(q) // (larg * alt)
+    fr = q[: n * larg * alt].reshape(n, alt, larg)
+    X = lambda f: int(f * larg); Y = lambda f: int(f * alt)
+    out = []
+    for a in fr:
+        d = _borda_v(a, X(mc["borda_dir"]), Y(mc["y"] + 0.07), Y(mc["borda_base"] - 0.07))
+        b = _borda_h(a, Y(mc["borda_base"]), X(mc["x"] + 0.03), X(mc["borda_dir"] - 0.03))
+        out.append(d >= 0.6 and b >= 0.5)
+    return out
+
+def tipo_do_corte(video, ir):
+    """'pip' = minicâmera o corte todo | 'cheio' = sem minicâmera o corte todo | 'misto' = trocou no meio (cai no seguro: cheio)."""
+    iw, ih, _ = sonda(video)
+    amostras = minicam_por_amostra(video, ir["minicam"], borda_util(video, iw, ih))
+    if not amostras:
+        return "cheio", 0.0
+    f = sum(amostras) / len(amostras)
+    return ("pip" if f >= 0.9 else "cheio" if f <= 0.1 else "misto"), f
+
+def grafo_irl_pip(video, ed, ir):
+    """Minicâmera ampliada em cima, cena principal (sem a área da minicâmera) embaixo, como o layout do GTA."""
+    W, H, top = ed["largura"], ed["altura"], ed["topo_altura"]
+    bot = H - top
+    iw, ih, _ = sonda(video)
+    b = borda_util(video, iw, ih)
+    fw, fh, fx, fy = b if b else (iw, ih, 0, 0)
+    m = ir["minicam"]
+    mx, my = par(m["x"] * fw + m["pad"] * fw), par(m["y"] * fh + m["pad"] * fh)
+    mw, mh = par((m["borda_dir"] - m["x"] - 2 * m["pad"]) * fw), par((m["borda_base"] - m["y"] - 2 * m["pad"]) * fh)
+    sx = par(m["cena_x"] * fw); sw = par(fw - sx)
+    return (f"[0:v]crop={fw}:{fh}:{fx}:{fy},split=2[a][b];"
+            f"[a]crop={mw}:{mh}:{mx}:{my},scale={W}:{top}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{top},unsharp=5:5:0.7[t];"
+            f"[b]crop={sw}:{fh}:{sx}:0,scale={W}:{bot}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{bot}[g];"
+            f"[t][g]vstack[v]")
+
 def grafo_irl(video, ed, ir):
     """IRL: o quadro 16:9 INTEIRO (inclui a minicâmera, se houver) centralizado sobre um fundo desfocado do próprio vídeo.
     Nada é recortado, então os dois layouts da live saem iguais, sem detectar qual está ativo."""
@@ -178,12 +230,12 @@ def grafo_irl(video, ed, ir):
             f"[b]scale={W}:-2:flags=lanczos[fg];"
             f"[bg][fg]overlay=0:{ir['video_y']}[v]")
 
-def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", ir=None):
+def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", ir=None, tipo="cheio"):
     W, H, top = ed["largura"], ed["altura"], ed["topo_altura"]
     bot = H - top
     iw, ih, _ = sonda(video)
     if ir:
-        g = grafo_irl(video, ed, ir)
+        g = grafo_irl_pip(video, ed, ir) if tipo == "pip" else grafo_irl(video, ed, ir)
     else:
         c = camera_do_trecho(lay, inicio_s, vod); j = lay["jogo"]
         cw, ch = par(c["w"] * iw), par(c["h"] * ih)
@@ -231,7 +283,9 @@ def main():
     ir = None
     if a.modo == "irl":   # a faixa do título fica logo acima do vídeo; a marca d'água acima da faixa
         ir = cfg["edicao_irl"]
-        ed = {**ed, "topo_altura": ir["video_y"] - ed.get("faixa_altura", 230) // 2, "marca_dagua_y": ir["marca_dagua_y"]}
+        ed_base = ed
+        ed_irl = {**ed, "topo_altura": ir["video_y"] - ed.get("faixa_altura", 230) // 2, "marca_dagua_y": ir["marca_dagua_y"]}
+        ed_pip = {**ed, "topo_altura": ir["pip_topo"]}   # como o GTA: faixa na divisória, marca d'água no topo
     manual = yaml.safe_load(open(a.titulos, encoding="utf-8")) or {} if os.path.exists(a.titulos) else {}
     gat = compila_gatilhos(cfg["picos"]["palavras_gatilho"])
     logo = None
@@ -263,6 +317,11 @@ def main():
                         "-o", f"tmp/{n}.%(ext)s", a.vod], check=True)
         _, _, dur = sonda(bruto)
         print(f"   start_time vídeo/áudio: {inicios(bruto)} | formato baixado: {os.path.getsize(bruto)//1024} KB", flush=True)
+        tipo = "cheio"
+        if ir:
+            tipo, frac = tipo_do_corte(bruto, ir)
+            ed = ed_pip if tipo == "pip" else ed_irl
+            print(f"   layout IRL do corte: {tipo} (minicâmera em {frac:.0%} das amostras)", flush=True)
         segs = transcreve(bruto, ed["whisper_modelo_legenda"])
         frase = limpa(str(manual.get(str(int(p["inicio_s"])), ""))) or escolhe_frase(segs, gat, ed["frase_max_palavras"])
         if a.atrasos.strip():
@@ -270,18 +329,18 @@ def main():
                 ed2 = {**ed, "audio_atraso_s": d}
                 assd = f"tmp/{n}_{d:+.2f}.ass"
                 open(assd, "w", encoding="utf-8").write(gera_ass(cfg, ed2, segs, frase, dur, camp["marca_dagua_texto"], desloc=d, logo=bool(logo)))
-                renderiza(bruto, assd, f"{a.saida}/calibra_{n}_atraso{d:+.2f}.mp4", lay, ed2, logo, p["inicio_s"], max_s=14, vod=a.vod, ir=ir)
+                renderiza(bruto, assd, f"{a.saida}/calibra_{n}_atraso{d:+.2f}.mp4", lay, ed2, logo, p["inicio_s"], max_s=14, vod=a.vod, ir=ir, tipo=tipo)
             os.remove(bruto)
             continue
         ass = f"tmp/{n}.ass"
         open(ass, "w", encoding="utf-8").write(gera_ass(cfg, ed, segs, frase, dur, camp["marca_dagua_texto"],
                                                         desloc=float(ed.get("audio_atraso_s", 0) or 0), logo=bool(logo)))
         out = f"{a.saida}/corte_{n}.mp4"
-        renderiza(bruto, ass, out, lay, ed, logo, p["inicio_s"], vod=a.vod, ir=ir)
+        renderiza(bruto, ass, out, lay, ed, logo, p["inicio_s"], vod=a.vod, ir=ir, tipo=tipo)
         titulo = (frase[:1].upper() + frase[1:] if frase else "Momento da live") + " " + camp["hashtag_obrigatoria"]
         manifesto.append({"id": p["id"], "arquivo": out, "vod": a.vod, "inicio_s": p["inicio_s"], "fim_s": p["fim_s"],
                           "duracao_s": round(dur, 1), "frase": frase, "titulo": titulo, "nota": p.get("nota"),
-                          "motivo": p.get("motivo"), "logo_propria": bool(logo), "modo": a.modo,
+                          "motivo": p.get("motivo"), "logo_propria": bool(logo), "modo": a.modo, "layout_irl": tipo if ir else None,
                           "texto": " ".join(s["texto"] for s in segs)})
         os.remove(bruto)
     json.dump(manifesto, open(f"{a.saida}/manifesto.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
