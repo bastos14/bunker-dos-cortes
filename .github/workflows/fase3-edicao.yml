@@ -35,6 +35,11 @@ on:
         description: "Teste: encaixar a logo Modo Gamer BR (true/false). Para publicar só com autorização da organização."
         default: "false"
         type: string
+      modo:
+        description: "Layout: gta (câmera em cima + jogo embaixo) ou irl (quadro inteiro sobre fundo desfocado)"
+        default: "gta"
+        type: choice
+        options: [gta, irl]
       altura_max:
         description: "Altura máxima do vídeo (1080 = final; 480 = teste rápido)"
         default: "1080"
@@ -131,11 +136,12 @@ jobs:
           ALTURA: ${{ inputs.altura_max }}
           ATRASOS: ${{ inputs.atrasos }}
           COM_LOGO: ${{ inputs.com_logo }}
+          MODO: ${{ inputs.modo }}
           TRECHOS: ${{ inputs.trechos }}
         run: |
           set -o pipefail
           python3 scripts/editar.py --picos galeria/picos_final.json --aprovados "$ID" \
-            --vod "$VOD_URL" --streamer "$STREAMER" --altura-max "$ALTURA" --atrasos="$ATRASOS" --trechos="$TRECHOS" \
+            --vod "$VOD_URL" --streamer "$STREAMER" --altura-max "$ALTURA" --atrasos="$ATRASOS" --trechos="$TRECHOS" --modo "$MODO" \
             $([ "$COM_LOGO" = "true" ] && echo --com-logo) --saida cortes | tee resumo.txt
           { echo "## Corte $ID"; echo '```'; grep -v '^==' resumo.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

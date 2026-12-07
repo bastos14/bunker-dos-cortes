@@ -152,19 +152,48 @@ def filtro_audio(ed):
         pre = f"atrim=start={-d:.3f},asetpts=PTS-STARTPTS,"
     return pre + "loudnorm=I=-16:TP=-1.5:LRA=11"
 
-def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod=""):
+def borda_util(video, iw, ih):
+    """Detecta barras pretas nas bordas (ex.: 10 px no rodapé). Só aplica se a barra tiver >= 4 px e a área útil >= 60%."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-ss", "1", "-t", "4", "-i", video, "-vf", "cropdetect=limit=16:round=2:reset=0",
+                        "-an", "-f", "null", "-"], capture_output=True, text=True)
+    m = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)
+    if not m:
+        return None
+    w, h, x, y = (int(v) for v in m[-1])
+    if w * h < 0.6 * iw * ih or (iw - w < 4 and ih - h < 4):
+        return None
+    return w, h, x, y
+
+def grafo_irl(video, ed, ir):
+    """IRL: o quadro 16:9 INTEIRO (inclui a minicâmera, se houver) centralizado sobre um fundo desfocado do próprio vídeo.
+    Nada é recortado, então os dois layouts da live saem iguais, sem detectar qual está ativo."""
+    W, H = ed["largura"], ed["altura"]
+    iw, ih, _ = sonda(video)
+    b = borda_util(video, iw, ih)
+    cr = f"crop={b[0]}:{b[1]}:{b[2]}:{b[3]}," if b else ""
+    bw, bh = W // 4, H // 4
+    return (f"[0:v]{cr}split=2[a][b];"
+            f"[a]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur={ir.get('desfoque', '8:3')},"
+            f"eq=brightness={ir.get('brilho', -0.12)}:saturation=1.1,scale={W}:{H}:flags=bicubic[bg];"
+            f"[b]scale={W}:-2:flags=lanczos[fg];"
+            f"[bg][fg]overlay=0:{ir['video_y']}[v]")
+
+def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", ir=None):
     W, H, top = ed["largura"], ed["altura"], ed["topo_altura"]
     bot = H - top
     iw, ih, _ = sonda(video)
-    c = camera_do_trecho(lay, inicio_s, vod); j = lay["jogo"]
-    cw, ch = par(c["w"] * iw), par(c["h"] * ih)
-    cx, cy = par(c["x"] * iw), par(c["y"] * ih)
-    jh = par(j.get("h", 1.0) * ih); jw = min(par(jh * W / bot), iw)
-    jx, jy = min(par(j["x"] * iw), iw - jw), par(j.get("y", 0.0) * ih)
-    g = (f"[0:v]split=2[a][b];"
-         f"[a]crop={cw}:{ch}:{cx}:{cy},scale={W}:{top}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{top},unsharp=5:5:0.7[t];"
-         f"[b]crop={jw}:{jh}:{jx}:{jy},scale={W}:{bot}:force_original_aspect_ratio=increase,crop={W}:{bot}[g];"
-         f"[t][g]vstack[v]")
+    if ir:
+        g = grafo_irl(video, ed, ir)
+    else:
+        c = camera_do_trecho(lay, inicio_s, vod); j = lay["jogo"]
+        cw, ch = par(c["w"] * iw), par(c["h"] * ih)
+        cx, cy = par(c["x"] * iw), par(c["y"] * ih)
+        jh = par(j.get("h", 1.0) * ih); jw = min(par(jh * W / bot), iw)
+        jx, jy = min(par(j["x"] * iw), iw - jw), par(j.get("y", 0.0) * ih)
+        g = (f"[0:v]split=2[a][b];"
+             f"[a]crop={cw}:{ch}:{cx}:{cy},scale={W}:{top}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{top},unsharp=5:5:0.7[t];"
+             f"[b]crop={jw}:{jh}:{jx}:{jy},scale={W}:{bot}:force_original_aspect_ratio=increase,crop={W}:{bot}[g];"
+             f"[t][g]vstack[v]")
     ent = ["-i", video]
     pal = ed["paleta"]; bh = ed.get("faixa_altura", 230); y0 = top - bh // 2
     g += (f";[v]drawbox=x=0:y={y0}:w={W}:h={bh}:color=0x{pal['fundo']}@0.94:t=fill,"
@@ -190,6 +219,7 @@ def main():
     ap.add_argument("--atrasos", default="", help="calibração: lista de audio_atraso_s (ex: -0.2,0,0.2); gera 14 s de cada")
     ap.add_argument("--com-logo", action="store_true", help="força a logo própria (teste); sem isso vale config marca_dagua_propria.ativa")
     ap.add_argument("--trechos", default="", help="alternativa à galeria: lista inicio-fim em segundos do VOD (ex: 11460-11495,21474-21509)")
+    ap.add_argument("--modo", choices=["gta", "irl"], default="gta", help="gta = câmera em cima + jogo embaixo; irl = quadro inteiro sobre fundo desfocado")
     ap.add_argument("--streamers", default="streamers.yaml"); ap.add_argument("--titulos", default="titulos.yaml")
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config, encoding="utf-8"))
@@ -198,6 +228,10 @@ def main():
     rc = st.get("regras_da_campanha") or {}   # hashtag e marca d'água valem por streamer/campeonato
     if rc.get("hashtag_no_titulo"): camp["hashtag_obrigatoria"] = rc["hashtag_no_titulo"]
     if "marca_dagua_obrigatoria" in rc: camp["marca_dagua_texto"] = rc["marca_dagua_obrigatoria"] or ""   # vazio = sem marca d'água
+    ir = None
+    if a.modo == "irl":   # a faixa do título fica logo acima do vídeo; a marca d'água acima da faixa
+        ir = cfg["edicao_irl"]
+        ed = {**ed, "topo_altura": ir["video_y"] - ed.get("faixa_altura", 230) // 2, "marca_dagua_y": ir["marca_dagua_y"]}
     manual = yaml.safe_load(open(a.titulos, encoding="utf-8")) or {} if os.path.exists(a.titulos) else {}
     gat = compila_gatilhos(cfg["picos"]["palavras_gatilho"])
     logo = None
@@ -236,18 +270,18 @@ def main():
                 ed2 = {**ed, "audio_atraso_s": d}
                 assd = f"tmp/{n}_{d:+.2f}.ass"
                 open(assd, "w", encoding="utf-8").write(gera_ass(cfg, ed2, segs, frase, dur, camp["marca_dagua_texto"], desloc=d, logo=bool(logo)))
-                renderiza(bruto, assd, f"{a.saida}/calibra_{n}_atraso{d:+.2f}.mp4", lay, ed2, logo, p["inicio_s"], max_s=14, vod=a.vod)
+                renderiza(bruto, assd, f"{a.saida}/calibra_{n}_atraso{d:+.2f}.mp4", lay, ed2, logo, p["inicio_s"], max_s=14, vod=a.vod, ir=ir)
             os.remove(bruto)
             continue
         ass = f"tmp/{n}.ass"
         open(ass, "w", encoding="utf-8").write(gera_ass(cfg, ed, segs, frase, dur, camp["marca_dagua_texto"],
                                                         desloc=float(ed.get("audio_atraso_s", 0) or 0), logo=bool(logo)))
         out = f"{a.saida}/corte_{n}.mp4"
-        renderiza(bruto, ass, out, lay, ed, logo, p["inicio_s"], vod=a.vod)
+        renderiza(bruto, ass, out, lay, ed, logo, p["inicio_s"], vod=a.vod, ir=ir)
         titulo = (frase[:1].upper() + frase[1:] if frase else "Momento da live") + " " + camp["hashtag_obrigatoria"]
         manifesto.append({"id": p["id"], "arquivo": out, "vod": a.vod, "inicio_s": p["inicio_s"], "fim_s": p["fim_s"],
                           "duracao_s": round(dur, 1), "frase": frase, "titulo": titulo, "nota": p.get("nota"),
-                          "motivo": p.get("motivo"), "logo_propria": bool(logo),
+                          "motivo": p.get("motivo"), "logo_propria": bool(logo), "modo": a.modo,
                           "texto": " ".join(s["texto"] for s in segs)})
         os.remove(bruto)
     json.dump(manifesto, open(f"{a.saida}/manifesto.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)

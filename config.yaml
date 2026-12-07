@@ -68,3 +68,8 @@ edicao:                   # Fase 3 (layout 9:16: streamer em cima, jogo embaixo)
   frase_max_palavras: 6
   fonte: "DejaVu Sans"
   crf: 20
+edicao_irl:               # modo irl (lives de rua/viagem): quadro 16:9 inteiro centralizado sobre fundo desfocado
+  video_y: 636            # topo do vídeo (px). Faixa do título acima dele; legenda abaixo, na zona livre da interface
+  marca_dagua_y: 320      # marca d'água do campeonato, acima da faixa (fora da barra superior do app)
+  desfoque: "8:3"         # boxblur do fundo (feito em 1/4 da resolução)
+  brilho: -0.12
