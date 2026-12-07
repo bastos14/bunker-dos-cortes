@@ -176,12 +176,15 @@ def seleciona(ini, nota, s_audio, s_texto, s_chat, detalhe, tem_chat, estouro, o
                 lo -= 1
             if ini[hi] + jan - ini[lo] >= float(lg.get("min_s", 50)):
                 ini_s, fim_s, maxlen = float(ini[lo]), float(ini[hi] + jan), lim
-        # ajusta aos limites de frase da transcrição (até 8 s) mantendo 20-45 s
+        # contexto: um pouco de "preparação" antes e de "desfecho" depois, alinhados às frases da transcrição
+        pre, pos, snap = float(lg.get("pre_s", 8)), float(lg.get("pos_s", 5)), float(lg.get("snap_s", 12))
+        ini_s, fim_s = max(0.0, ini_s - pre), fim_s + pos
         for s in segmentos:
-            if s["inicio"] <= ini_s < s["fim"] and ini_s - s["inicio"] <= 8:
+            if s["inicio"] <= ini_s < s["fim"] and ini_s - s["inicio"] <= snap:
                 ini_s = s["inicio"]
-            if s["inicio"] < fim_s <= s["fim"] and s["fim"] - fim_s <= 8:
+            if s["inicio"] < fim_s <= s["fim"] and s["fim"] - fim_s <= snap:
                 fim_s = s["fim"]
+        maxlen = float(lg.get("max_s", 120)) if lg.get("ativo") else 45
         fim_s = min(fim_s, ini_s + maxlen, dur)
         if fim_s - ini_s < 20:
             fim_s = min(ini_s + 20, dur)
@@ -197,6 +200,8 @@ def seleciona(ini, nota, s_audio, s_texto, s_chat, detalhe, tem_chat, estouro, o
             "sinais": {"audio": round(float(s_audio[i]), 2), "texto": round(float(s_texto[i]), 2),
                        "chat": round(float(s_chat[i]), 2), "msgs_chat": detalhe[i]["msgs"]},
             "trecho_falado": " ".join(s["texto"] for s in segmentos if s["fim"] > ini_s and s["inicio"] < fim_s)[:500],
+            "contexto": "\n".join(f"[{hms(s['inicio'] + offset)}] {s['texto']}" for s in segmentos
+                                  if s["fim"] > ini_s - 45 and s["inicio"] < fim_s + 45)[:3500],
         })
         if len(res) >= top:
             break

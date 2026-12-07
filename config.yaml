@@ -27,6 +27,9 @@ picos:
   longo:                  # assunto que se alonga vira corte de 1-2 min (decisão do Gabriel, 2026-12-07)
     ativo: true
     max_s: 120
+    pre_s: 8              # segundos de preparação antes do pico (contexto do momento)
+    pos_s: 5              # segundos de desfecho depois
+    snap_s: 12            # início/fim se alinham ao limite de frase mais próximo (até 12 s)
     min_s: 50             # só vira 'longo' se a sequência alta tiver pelo menos isso
     min_ratio: 0.7        # janelas vizinhas com nota >= 70% do pico entram no corte
     min_nota: 50          # pico com nota abaixo disso nunca estende (nota vai de 0 a 100)
