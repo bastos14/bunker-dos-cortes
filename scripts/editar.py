@@ -292,11 +292,13 @@ def tipo_do_corte(video, ir):
         else:
             runs.append([i, i + 1, v])
     minimo = int(3 * fps)
+    minimo_vao = int(6 * fps)   # 'sem minicâmera' de < 6 s ENTRE dois trechos com minicâmera = falha do detector (ex.: cena clara/baixo contraste), não troca real
     mudou = True
     while mudou and len(runs) > 1:
         mudou = False
         for k, r in enumerate(runs):
-            if r[1] - r[0] < minimo:
+            vao = (not r[2]) and 0 < k < len(runs) - 1 and runs[k - 1][2] and runs[k + 1][2] and r[1] - r[0] < minimo_vao
+            if r[1] - r[0] < minimo or vao:
                 viz = runs[k - 1] if k > 0 else runs[k + 1]
                 viz[0], viz[1] = min(viz[0], r[0]), max(viz[1], r[1])
                 runs.pop(k); mudou = True
