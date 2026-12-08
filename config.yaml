@@ -84,6 +84,7 @@ edicao:                   # Fase 3 (layout 9:16: streamer em cima, jogo embaixo)
   crf: 20
 edicao_irl:               # modo irl (lives de rua/viagem): quadro 16:9 inteiro centralizado sobre fundo desfocado
   cheio_altura: 810       # sem minicâmera: quadro ampliado 4:3 (1080x810); corta 12,5% de cada lado
+  cheio_fundo: preto             # fundo atrás do 16:9 inteiro: "preto" (decisão 2026-12-08) ou "desfocado"
   cheio_formato: "16:9"          # sem minicâmera: quadro 16:9 INTEIRO (sem cortar as laterais); "4:3" = ampliado e cortado
   cheio_altura_semfaixa: 1000   # só vale com cheio_formato "4:3"
   video_y_semfaixa: 520          # abaixo da faixa borrada onde fica a frase (a frase não cobre o rosto)

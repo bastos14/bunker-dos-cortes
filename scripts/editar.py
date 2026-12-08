@@ -360,15 +360,22 @@ def pos_cheio(ed, ir):
     alt = None if str(ir.get("cheio_formato", "16:9")) == "16:9" else ir.get("cheio_altura_semfaixa", ir["cheio_altura"])
     return alt, ir.get("video_y_semfaixa", ir["video_y"])   # alt None = quadro 16:9 inteiro, sem cortar as laterais
 
+def fundo_cheio(ir, W, H, sai):
+    """Fundo atrás do quadro 16:9 dos trechos sem minicâmera: preto (cheio_fundo: preto) ou o próprio vídeo desfocado."""
+    if str(ir.get("cheio_fundo", "desfocado")) == "preto":
+        return f"scale=16:28,drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill,scale={W}:{H}:flags=neighbor[bg{sai}];"
+    bw, bh = W // 4, H // 4
+    return (f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur={ir.get('desfoque', '8:3')},"
+            f"eq=brightness={ir.get('brilho', -0.12)}:saturation=1.1,scale={W}:{H}:flags=bicubic[bg{sai}];")
+
 def _cadeia_cheio(ed, ir, ent, sai, y_video):
     """Sem minicâmera: quadro ampliado 4:3 sobre fundo desfocado, com o topo do vídeo logo abaixo da faixa do título."""
     W, H = ed["largura"], ed["altura"]
     bw, bh = W // 4, H // 4
     alt_c, _ = pos_cheio(ed, ir)
     return (f"{ent}split=2[a{sai}][b{sai}];"
-            f"[a{sai}]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur={ir.get('desfoque', '8:3')},"
-            f"eq=brightness={ir.get('brilho', -0.12)}:saturation=1.1,scale={W}:{H}:flags=bicubic[bg{sai}];"
-            + (f"[b{sai}]scale={W}:-2:flags=lanczos[fg{sai}];" if alt_c is None else
+            f"[a{sai}]" + fundo_cheio(ir, W, H, sai) +
+            (f"[b{sai}]scale={W}:-2:flags=lanczos[fg{sai}];" if alt_c is None else
                f"[b{sai}]scale=-2:{alt_c}:flags=lanczos,crop={W}:{alt_c}:(iw-{W})*{ir.get('cheio_x', 0.5)}:0[fg{sai}];") +
             f"[bg{sai}][fg{sai}]overlay=0:{y_video}[{sai}]")
 
@@ -394,9 +401,8 @@ def grafo_irl(video, ed, ir, inteiro=False):
     bw, bh = W // 4, H // 4
     inteiro = inteiro or pos_cheio(ed, ir)[0] is None
     return (f"[0:v]{cr}split=2[a][b];"
-            f"[a]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},boxblur={ir.get('desfoque', '8:3')},"
-            f"eq=brightness={ir.get('brilho', -0.12)}:saturation=1.1,scale={W}:{H}:flags=bicubic[bg];"
-            + (f"[b]scale={W}:-2:flags=lanczos[fg];" if inteiro else
+            "[a]" + fundo_cheio(ir, W, H, "") +
+            (f"[b]scale={W}:-2:flags=lanczos[fg];" if inteiro else
                f"[b]scale=-2:{pos_cheio(ed, ir)[0]}:flags=lanczos,crop={W}:{pos_cheio(ed, ir)[0]}:(iw-{W})*{ir.get('cheio_x', 0.5)}:0[fg];") +
             f"[bg][fg]overlay=0:{pos_cheio(ed, ir)[1]}[v]")
 
