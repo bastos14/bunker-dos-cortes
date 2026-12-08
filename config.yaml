@@ -11,7 +11,7 @@ corte:
 # ("vai ser com logo, sem problemas"); a responsabilidade pela autorização é dele. Para voltar ao modo sem logo: ativa: false.
 marca_dagua_propria:
   arquivo: assets/logo.png             # "Modo Gamer BR", encaixada na faixa do título
-  ativa: true
+  ativa: false                       # DESLIGADA em 2026-12-08 por decisão do Gabriel (layout só com a frase; sem logo e sem barra)
 publicacao:
   max_cortes_por_dia_por_rede: 4       # regras 22/26: evitar volume artificial; ajustável
   intervalo_minimo_entre_posts_min: 90
@@ -68,18 +68,26 @@ edicao:                   # Fase 3 (layout 9:16: streamer em cima, jogo embaixo)
     amarelo: "FFC93C"
     roxo: "2A0F4D"
   paleta_bgr: {rosa: "882EFF"}     # mesma cor no formato BGR do ASS (sombra do título)
-  faixa_altura: 230                # faixa do título na divisória (px)
+  faixa: false                     # sem barra preta no meio: só a frase curta, com contorno, sobre o vídeo (2026-12-08)
+  frase_contorno: 9                # contorno preto grosso para a frase não sumir em cima da imagem
+  frase_max_linhas: 2
+  frase_larg_linha: 16
+  faixa_altura: 230                # (só vale com faixa: true; também define o espaço do título acima do vídeo no modo cheio)                # faixa do título na divisória (px)
   logo_largura: 200
   frase_tamanho: 180
   frase_entrelinha: 68
   frase_sombra: 7
   legenda_margem_inferior: 420     # px do rodapé (zona livre da interface do TikTok/Shorts)
   marca_dagua_y: 170               # px do topo; texto kick.com/allanstag, o corte todo
-  frase_max_palavras: 6
+  frase_max_palavras: 5
   fonte: "DejaVu Sans"
   crf: 20
 edicao_irl:               # modo irl (lives de rua/viagem): quadro 16:9 inteiro centralizado sobre fundo desfocado
   cheio_altura: 810       # sem minicâmera: quadro ampliado 4:3 (1080x810); corta 12,5% de cada lado
+  cheio_formato: "16:9"          # sem minicâmera: quadro 16:9 INTEIRO (sem cortar as laterais); "4:3" = ampliado e cortado
+  cheio_altura_semfaixa: 1000   # só vale com cheio_formato "4:3"
+  video_y_semfaixa: 520          # abaixo da faixa borrada onde fica a frase (a frase não cobre o rosto)
+  frase_y_cheio: 380             # centro da frase nos trechos sem minicâmera (faixa desfocada acima do vídeo)
   cheio_x: 0.5            # posição do recorte lateral (0 = esquerda, 0.5 = centro, 1 = direita)
   video_y: 535            # topo do vídeo (px). Faixa do título acima dele; legenda abaixo, na zona livre da interface
   marca_dagua_y: 215      # marca d'água do campeonato, acima da faixa (fora da barra superior do app)
