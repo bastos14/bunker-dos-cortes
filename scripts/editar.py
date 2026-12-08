@@ -334,7 +334,7 @@ def _cadeia_pip(ed, fh, mc, sc, ent, sai):
     return (f"{ent}split=2[a{sai}][b{sai}];"
             f"[a{sai}]crop={mw}:{mh}:{mx}:{my},scale={W}:{top}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{top},unsharp=5:5:0.7[t{sai}];"
             f"[b{sai}]crop={sw}:{fh}:{sx}:0,scale={W}:{bot}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{bot}[g{sai}];"
-            f"[t{sai}][g{sai}]vstack[{sai}]")
+            f"[t{sai}][g{sai}]vstack,setsar=1[{sai}]")
 
 def grafo_irl_pip(video, ed, ir, geo):
     """Minicâmera ampliada em cima, cena principal (sem a área da minicâmera) embaixo, como o layout do GTA."""
@@ -377,7 +377,7 @@ def _cadeia_cheio(ed, ir, ent, sai, y_video):
             f"[a{sai}]" + fundo_cheio(ir, W, H, sai) +
             (f"[b{sai}]scale={W}:-2:flags=lanczos[fg{sai}];" if alt_c is None else
                f"[b{sai}]scale=-2:{alt_c}:flags=lanczos,crop={W}:{alt_c}:(iw-{W})*{ir.get('cheio_x', 0.5)}:0[fg{sai}];") +
-            f"[bg{sai}][fg{sai}]overlay=0:{y_video}[{sai}]")
+            f"[bg{sai}][fg{sai}]overlay=0:{y_video},setsar=1[{sai}]")
 
 def grafo_irl_dinamico(video, ed, ir, geo, segs):
     """Layout que muda DENTRO do corte: onde a minicâmera aparece, ela vai em cima e a cena embaixo; onde não aparece, quadro ampliado.
