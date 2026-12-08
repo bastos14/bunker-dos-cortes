@@ -77,7 +77,7 @@ edicao:                   # Fase 3 (layout 9:16: streamer em cima, jogo embaixo)
   frase_tamanho: 180
   frase_entrelinha: 68
   frase_sombra: 7
-  legenda_margem_inferior: 420     # px do rodapé (zona livre da interface do TikTok/Shorts)
+  legenda_margem_inferior: 520     # legenda centrada em y~1360 de 1920 (posição aprovada pelo Gabriel em 2026-12-08); fora da interface do app     # px do rodapé (zona livre da interface do TikTok/Shorts)
   marca_dagua_y: 170               # px do topo; texto kick.com/allanstag, o corte todo
   frase_max_palavras: 5
   fonte: "DejaVu Sans"
