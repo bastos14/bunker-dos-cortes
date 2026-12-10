@@ -24,10 +24,15 @@ on:
         description: "Altura máxima do vídeo (1080 = final; 480 = teste rápido)"
         default: "1080"
         type: string
+      issue:
+        description: "Número da issue de aprovação (opcional; se informado, o resultado é avisado nela)"
+        default: ""
+        type: string
 
 permissions:
   contents: read
   actions: read
+  issues: write
 
 jobs:
   editar:
@@ -76,3 +81,19 @@ jobs:
           name: cortes-${{ github.run_id }}
           path: cortes
           retention-days: 7
+      - name: Avisar na issue
+        if: ${{ always() && inputs.issue != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ inputs.issue }}
+          STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [[ "$ISSUE" =~ ^[0-9]+$ ]] || exit 0
+          if [ "$STATUS" = "success" ]; then
+            { echo "Cortes editados. Baixe pelo artefato \`cortes-${GITHUB_RUN_ID}\` (fica 7 dias): $RUN_URL"; echo; echo '```'; grep -v '^==' resumo.txt | head -n 40; echo '```'; } > aviso.md
+          else
+            echo "A edição terminou com status \`$STATUS\`. Veja o log: $RUN_URL" > aviso.md
+          fi
+          gh issue comment "$ISSUE" --body-file aviso.md

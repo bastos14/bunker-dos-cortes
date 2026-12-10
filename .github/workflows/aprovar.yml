@@ -1,0 +1,61 @@
+# Aprovação pelo celular: o dono comenta "aprovo 1,3,5" (ou "aprovo todos") na issue da galeria
+# e este workflow dispara a Fase 3 com os dados guardados na própria issue. Não usa o Claude.
+name: Aprovar cortes por comentário
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: aprovar-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  aprovar:
+    # Só o dono do repositório, só em issue (não em PR) e só nas issues de galeria.
+    if: >-
+      github.event.issue.pull_request == null
+      && github.event.comment.user.login == github.repository_owner
+      && github.event.comment.author_association == 'OWNER'
+      && contains(github.event.issue.labels.*.name, 'aprovacao-cortes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ler o comentário
+        id: p
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: python3 -I scripts/aprovar.py
+
+      - name: Responder erro
+        if: steps.p.outputs.acao == 'erro'
+        env:
+          MSG: ${{ steps.p.outputs.msg }}
+        run: gh issue comment "$ISSUE" --body "$MSG"
+
+      - name: Disparar a edição (Fase 3)
+        if: steps.p.outputs.acao == 'ok'
+        env:
+          VOD_URL: ${{ steps.p.outputs.vod_url }}
+          STREAMER: ${{ steps.p.outputs.streamer }}
+          GALERIA_RUN: ${{ steps.p.outputs.galeria_run }}
+          APROVADOS: ${{ steps.p.outputs.aprovados }}
+        run: |
+          gh workflow run fase3-edicao.yml \
+            -f vod_url="$VOD_URL" -f streamer="$STREAMER" -f galeria_run="$GALERIA_RUN" \
+            -f aprovados="$APROVADOS" -f issue="$ISSUE"
+          gh label create aprovado --color 2da44e --description "Galeria já aprovada" --force
+          gh issue edit "$ISSUE" --add-label aprovado
+          gh issue comment "$ISSUE" --body "Aprovação recebida (cortes: $APROVADOS). A edição final começou; aviso aqui quando terminar."
