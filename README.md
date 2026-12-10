@@ -1,4 +1,4 @@
-# cortes-gta-pipeline
+# bunker-dos-cortes
 Pipeline automatizado de edição de vídeos verticais com legendas (ffmpeg + Whisper)
 
 ## Aprovação pelo celular (sem Claude)
