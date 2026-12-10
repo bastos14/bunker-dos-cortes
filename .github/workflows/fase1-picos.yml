@@ -127,6 +127,9 @@ jobs:
     if: ${{ !cancelled() && needs.plano.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -146,3 +149,13 @@ jobs:
           name: galeria-${{ github.run_id }}
           path: galeria
           retention-days: 3
+      - name: Abrir a issue de aprovação (o aviso chega no app do GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if python3 -I scripts/issue_galeria.py --galeria galeria --run-url "$RUN_URL" --saida issue.md --titulo-saida titulo.txt; then
+            gh label create aprovacao-cortes --color 0a6cff --description "Galeria aguardando aprovação" --force
+            gh issue create --title "$(cat titulo.txt)" --body-file issue.md --label aprovacao-cortes
+          fi
