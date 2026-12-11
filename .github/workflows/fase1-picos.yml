@@ -30,6 +30,11 @@ on:
         description: "Quantos candidatos na galeria"
         default: "10"
         type: string
+      modo:
+        description: "Layout dos cortes: auto (o do streamer em streamers.yaml), gta (câmera em cima + jogo embaixo) ou irl (minicâmera/PiP em cima + cena embaixo)"
+        default: "auto"
+        type: choice
+        options: [auto, gta, irl]
 
 permissions:
   contents: read
@@ -140,7 +145,7 @@ jobs:
       - name: Montar galeria
         env:
           TOP: ${{ inputs.top_n }}
-          META: '{"streamer":"${{ inputs.streamer }}","vod":"${{ inputs.vod_url }}","run":"${{ github.run_id }}"}'
+          META: '{"streamer":"${{ inputs.streamer }}","vod":"${{ inputs.vod_url }}","run":"${{ github.run_id }}","modo":"${{ inputs.modo }}"}'
         run: |
           python3 scripts/galeria.py --blocos blocos --saida galeria --top "$TOP" --meta "$META" | tee resumo.txt
           { echo '## Galeria de aprovação'; echo '```'; cat resumo.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

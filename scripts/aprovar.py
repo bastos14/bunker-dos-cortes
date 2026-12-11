@@ -2,7 +2,7 @@
 """Lê o comentário de aprovação de uma issue de galeria e decide o que o workflow deve fazer.
 Entrada (variáveis de ambiente): COMMENT_BODY, ISSUE_BODY, ISSUE_LABELS (JSON com os nomes dos rótulos).
 Saída: linhas chave=valor em $GITHUB_OUTPUT (ou stdout): acao = ignorar | erro | ok, msg, vod_url, streamer,
-galeria_run, aprovados. Todo valor que vai para o disparo da Fase 3 é validado aqui; falha fechando.
+galeria_run, aprovados, modo. Todo valor que vai para o disparo da Fase 3 é validado aqui; falha fechando.
 Quem pode comentar já é filtrado no workflow (só o dono do repositório)."""
 import json, os, re, sys
 
@@ -10,8 +10,9 @@ VOD_RE = re.compile(r"^https://(?:www\.)?(?:kick\.com/[A-Za-z0-9_-]{1,40}/videos
 STREAMER_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 RUN_RE = re.compile(r"^\d{1,20}$")
 META_RE = re.compile(r"<!--\s*cortes-meta\s+(\{.*?\})\s*-->", re.S)
-APROVO_RE = re.compile(r"^aprovo\s+(todos|\d{1,3}(?:[\s,]+\d{1,3})*)\s*[.!]?$")
-AJUDA = "Use `aprovo 1,3,5` (números da tabela) ou `aprovo todos`."
+APROVO_RE = re.compile(r"^aprovo\s+(todos|\d{1,3}(?:[\s,]+\d{1,3})*)(?:\s+(gta|irl|auto))?\s*[.!]?$")
+MODOS = ("auto", "gta", "irl")
+AJUDA = "Use `aprovo 1,3,5` (números da tabela) ou `aprovo todos`; para trocar o layout, termine com `gta` ou `irl` (ex.: `aprovo 1,3 irl`)."
 
 def decide(comentario, corpo_issue, rotulos):
     c = " ".join((comentario or "").strip().lower().split())
@@ -29,9 +30,10 @@ def decide(comentario, corpo_issue, rotulos):
         meta = json.loads(achado.group(1))
         vod, streamer, run = str(meta["vod_url"]), str(meta["streamer"]), str(meta["galeria_run"])
         ids_validos = {int(x) for x in meta["ids"]}
+        modo = str(meta.get("modo") or "auto")   # issues antigas não têm o campo
     except (ValueError, KeyError, TypeError):
         return {"acao": "erro", "msg": "Os dados da galeria nesta issue estão ilegíveis."}
-    if not (VOD_RE.match(vod) and STREAMER_RE.match(streamer) and RUN_RE.match(run) and ids_validos):
+    if not (VOD_RE.match(vod) and STREAMER_RE.match(streamer) and RUN_RE.match(run) and ids_validos and modo in MODOS):
         return {"acao": "erro", "msg": "Os dados da galeria nesta issue não passaram na validação (VOD, streamer ou execução)."}
     if m.group(1) == "todos":
         aprovados = "todos"
@@ -41,7 +43,8 @@ def decide(comentario, corpo_issue, rotulos):
         if fora:
             return {"acao": "erro", "msg": f"Os números {', '.join(map(str, fora))} não existem nesta galeria (vão de {min(ids_validos)} a {max(ids_validos)})."}
         aprovados = ",".join(str(i) for i in sorted(set(pedidos)))
-    return {"acao": "ok", "vod_url": vod, "streamer": streamer, "galeria_run": run, "aprovados": aprovados}
+    modo = m.group(2) or modo   # o que vier no comentário vale mais que o da galeria
+    return {"acao": "ok", "vod_url": vod, "streamer": streamer, "galeria_run": run, "aprovados": aprovados, "modo": modo}
 
 def main():
     try:
