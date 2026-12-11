@@ -5,6 +5,7 @@ streamers:
     nome: Allan Stag
     canal: https://kick.com/allanstag
     plataforma: kick
+    modo: irl   # lives de rua/viagem com PiP: minicâmera em cima e cena embaixo (detector automático); sem PiP, quadro inteiro. gta = câmera + jogo
     status_permissao: aprovado
     fonte_da_permissao: >
       Campeonato de Cortes - Allan Stag (Viewx), regras recebidas em 2026-11-19.

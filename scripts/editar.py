@@ -445,6 +445,15 @@ def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", 
                     "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", str(ed["crf"]), "-pix_fmt", "yuv420p",
                     "-af", filtro_audio(ed), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", saida], check=True)
 
+def resolve_modo(arg, streamer):
+    """'auto' (padrão) usa o campo 'modo' do streamer em streamers.yaml; sem ele, gta. 'gta'/'irl' forçam o modo."""
+    if arg in ("gta", "irl"):
+        return arg
+    m = str(streamer.get("modo", "gta")).strip().lower()
+    if m not in ("gta", "irl"):
+        raise SystemExit(f"streamers.yaml: modo inválido '{m}' (use gta ou irl)")
+    return m
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--picos", default="", help="galeria/picos_final.json")
@@ -455,11 +464,15 @@ def main():
     ap.add_argument("--atrasos", default="", help="calibração: lista de audio_atraso_s (ex: -0.2,0,0.2); gera 14 s de cada")
     ap.add_argument("--com-logo", action="store_true", help="força a logo própria (teste); sem isso vale config marca_dagua_propria.ativa")
     ap.add_argument("--trechos", default="", help="alternativa à galeria: lista inicio-fim em segundos do VOD (ex: 11460-11495,21474-21509)")
-    ap.add_argument("--modo", choices=["gta", "irl"], default="gta", help="gta = câmera em cima + jogo embaixo; irl = quadro inteiro sobre fundo desfocado")
+    ap.add_argument("--modo", choices=["auto", "gta", "irl"], default="auto",
+                    help="gta = câmera em cima + jogo embaixo; irl = minicâmera (PiP) em cima + cena embaixo, ou quadro inteiro quando não há PiP; "
+                         "auto = o 'modo' do streamer em streamers.yaml (padrão gta)")
     ap.add_argument("--streamers", default="streamers.yaml"); ap.add_argument("--titulos", default="titulos.yaml")
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config, encoding="utf-8"))
     st = yaml.safe_load(open(a.streamers, encoding="utf-8"))["streamers"][a.streamer]
+    a.modo = resolve_modo(a.modo, st)
+    print(f"modo de edição: {a.modo}", flush=True)
     lay = st["layout"]; ed = cfg["edicao"]; camp = dict(cfg["campanha"])
     rc = st.get("regras_da_campanha") or {}   # hashtag e marca d'água valem por streamer/campeonato
     if rc.get("hashtag_no_titulo"): camp["hashtag_obrigatoria"] = rc["hashtag_no_titulo"]

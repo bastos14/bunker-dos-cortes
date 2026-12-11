@@ -36,10 +36,10 @@ on:
         default: "false"
         type: string
       modo:
-        description: "Layout: gta (câmera em cima + jogo embaixo) ou irl (quadro inteiro sobre fundo desfocado)"
-        default: "gta"
+        description: "Layout: auto (o do streamer em streamers.yaml), gta (câmera em cima + jogo embaixo) ou irl (minicâmera/PiP em cima + cena embaixo)"
+        default: "auto"
         type: choice
-        options: [gta, irl]
+        options: [auto, gta, irl]
       altura_max:
         description: "Altura máxima do vídeo (1080 = final; 480 = teste rápido)"
         default: "1080"
