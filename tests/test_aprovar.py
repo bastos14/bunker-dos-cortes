@@ -46,7 +46,7 @@ class IssueGaleria(unittest.TestCase):
             os.makedirs(f"{t}/g")
             picos = [{"id": i, "inicio_hms": "0:01:00", "fim_hms": "0:01:35", "duracao_s": 35, "nota": 80 - i,
                       "motivo": "pico @alguem | <b>x</b>"} for i in (1, 2, 3)]
-            json.dump({"meta": {"streamer": "allanstag", "vod": VOD, "run": "999"}, "top": picos}, open(f"{t}/g/picos_final.json", "w"))
+            json.dump({"meta": {"streamer": "allanstag", "vod": VOD, "run": "999", "modo": "irl"}, "top": picos}, open(f"{t}/g/picos_final.json", "w"))
             script = os.path.join(os.path.dirname(__file__), "..", "scripts", "issue_galeria.py")
             subprocess.run([sys.executable, script, "--galeria", f"{t}/g", "--run-url", "https://github.com/x/y/actions/runs/999",
                             "--saida", f"{t}/i.md", "--titulo-saida", f"{t}/t.txt"], check=True)
@@ -55,6 +55,33 @@ class IssueGaleria(unittest.TestCase):
             r = decide("aprovo 1,2", md, ["aprovacao-cortes"])
             self.assertEqual((r["acao"], r["aprovados"]), ("ok", "1,2"))
             self.assertEqual(r["vod_url"], VOD)
+            self.assertEqual(r["modo"], "irl")   # o modo escolhido ao subir o VOD atravessa a issue
+
+
+
+class TestModoPorVod(unittest.TestCase):
+    def meta(self, modo=None):
+        d = {"vod_url": VOD, "streamer": "allanstag", "galeria_run": "123456", "ids": [1, 2, 3]}
+        if modo is not None:
+            d["modo"] = modo
+        return f"x\n<!-- cortes-meta {json.dumps(d)} -->\n"
+
+    def test_issue_antiga_sem_modo_vira_auto(self):
+        self.assertEqual(decide("aprovo 1", self.meta(), [])["modo"], "auto")
+
+    def test_modo_da_galeria_e_repassado(self):
+        self.assertEqual(decide("aprovo todos", self.meta("irl"), [])["modo"], "irl")
+
+    def test_comentario_troca_o_modo(self):
+        r = decide("aprovo 1,3 gta", self.meta("irl"), [])
+        self.assertEqual((r["acao"], r["aprovados"], r["modo"]), ("ok", "1,3", "gta"))
+        self.assertEqual(decide("Aprovo todos IRL.", self.meta("gta"), [])["modo"], "irl")
+
+    def test_modo_invalido_na_galeria_para(self):
+        self.assertEqual(decide("aprovo 1", self.meta("xyz; rm"), [])["acao"], "erro")
+
+    def test_modo_invalido_no_comentario_nao_passa(self):
+        self.assertEqual(decide("aprovo 1 podcast", self.meta("irl"), [])["acao"], "erro")
 
 if __name__ == "__main__":
     unittest.main()

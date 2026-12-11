@@ -11,7 +11,8 @@ def limpa(txt, limite):
 
 def meta_json(meta, ids):
     dados = {"vod_url": str(meta.get("vod", "")), "streamer": str(meta.get("streamer", "")),
-             "galeria_run": str(meta.get("run", "")), "ids": ids}
+             "galeria_run": str(meta.get("run", "")), "ids": ids,
+             "modo": str(meta.get("modo") or "auto")}
     # '-' vira - dentro do JSON para que nunca apareça '-->' e feche o comentário HTML antes da hora
     return json.dumps(dados, ensure_ascii=True).replace("-", "\\u002d")
 
@@ -37,12 +38,13 @@ def main():
 
 VOD: {limpa(meta.get('vod', ''), 200)}
 Candidatos: {len(picos)}
+Layout dos cortes: {limpa(meta.get('modo') or 'auto', 10)} (auto = o padrão do streamer)
 Galeria para assistir: [execução {limpa(meta.get('run', ''), 20)}]({a.run_url}) (artefato `galeria-{limpa(meta.get('run', ''), 20)}`, expira em 14 dias)
 
 {chr(10).join(linhas)}
 
 ### Como aprovar
-Comente nesta issue, por exemplo: `aprovo 1,3,5` ou `aprovo todos`.
+Comente nesta issue, por exemplo: `aprovo 1,3,5` ou `aprovo todos`. Para trocar o layout na hora: `aprovo 1,3 gta` ou `aprovo todos irl`.
 
 Antes de aprovar, confira as regras da campanha: o streamer participa ativamente, sem familiares dele, sem marcas, apostas ou links, e a abertura não distorce o que aconteceu.
 Só o dono do repositório consegue aprovar. Cada galeria aceita uma aprovação; para aprovar outros cortes do mesmo VOD, rode a galeria de novo.

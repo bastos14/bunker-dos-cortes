@@ -52,10 +52,11 @@ jobs:
           STREAMER: ${{ steps.p.outputs.streamer }}
           GALERIA_RUN: ${{ steps.p.outputs.galeria_run }}
           APROVADOS: ${{ steps.p.outputs.aprovados }}
+          MODO: ${{ steps.p.outputs.modo }}
         run: |
           gh workflow run fase3-edicao.yml \
             -f vod_url="$VOD_URL" -f streamer="$STREAMER" -f galeria_run="$GALERIA_RUN" \
-            -f aprovados="$APROVADOS" -f issue="$ISSUE"
+            -f aprovados="$APROVADOS" -f modo="$MODO" -f issue="$ISSUE"
           gh label create aprovado --color 2da44e --description "Galeria já aprovada" --force
           gh issue edit "$ISSUE" --add-label aprovado
-          gh issue comment "$ISSUE" --body "Aprovação recebida (cortes: $APROVADOS). A edição final começou; aviso aqui quando terminar."
+          gh issue comment "$ISSUE" --body "Aprovação recebida (cortes: $APROVADOS; layout: $MODO). A edição final começou; aviso aqui quando terminar."
