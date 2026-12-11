@@ -81,6 +81,25 @@ jobs:
           name: cortes-${{ github.run_id }}
           path: cortes
           retention-days: 7
+      - name: Entregar ao Dropbox (pasta do app, para a Muse)
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RCLONE_CONF:-}" ]; then
+            echo "::warning::Segredo RCLONE_CONF ausente; entrega ao Dropbox pulada."
+            exit 0
+          fi
+          umask 077
+          RC="$RUNNER_TEMP/rc"; mkdir -p "$RC"
+          trap 'rm -rf "$RC"' EXIT
+          printf '%s\n' "$RCLONE_CONF" > "$RC/rclone.conf"
+          curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o "$RC/rclone.zip"
+          unzip -q -o "$RC/rclone.zip" -d "$RC/bin"
+          export PATH="$(dirname "$(ls "$RC"/bin/*/rclone)"):$PATH"
+          export RCLONE_CONFIG="$RC/rclone.conf"
+          python3 -I scripts/entregar_dropbox.py --manifesto cortes/manifesto.json --saida entrega.txt
+          { echo '## Entrega ao Dropbox'; echo '```'; cat entrega.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Avisar na issue
         if: ${{ always() && inputs.issue != '' }}
         env:
@@ -92,7 +111,7 @@ jobs:
         run: |
           [[ "$ISSUE" =~ ^[0-9]+$ ]] || exit 0
           if [ "$STATUS" = "success" ]; then
-            { echo "Cortes editados. Baixe pelo artefato \`cortes-${GITHUB_RUN_ID}\` (fica 7 dias): $RUN_URL"; echo; echo '```'; grep -v '^==' resumo.txt | head -n 40; echo '```'; } > aviso.md
+            { echo "Cortes editados. Baixe pelo artefato \`cortes-${GITHUB_RUN_ID}\` (fica 7 dias): $RUN_URL"; echo; echo '```'; grep -v '^==' resumo.txt | head -n 40; echo '```'; if [ -s entrega.txt ]; then echo; echo "Entregues na pasta do Dropbox para a Muse programar:"; echo '```'; cat entrega.txt; echo '```'; fi; } > aviso.md
           else
             echo "A edição terminou com status \`$STATUS\`. Veja o log: $RUN_URL" > aviso.md
           fi
