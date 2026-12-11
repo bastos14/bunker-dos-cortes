@@ -44,10 +44,15 @@ on:
         description: "Altura máxima do vídeo (1080 = final; 480 = teste rápido)"
         default: "1080"
         type: string
+      issue:
+        description: "Número da issue de aprovação (opcional; se informado, o resultado é avisado nela)"
+        default: ""
+        type: string
 
 permissions:
   contents: read
   actions: read
+  issues: write
 
 jobs:
   plano:
@@ -149,3 +154,94 @@ jobs:
           name: corte-${{ matrix.id }}-${{ github.run_id }}
           path: cortes
           retention-days: 14
+
+  entregar:
+    # Roda depois de todos os cortes (mesmo que algum tenha falhado) e entrega ao Dropbox os que ficaram prontos.
+    needs: editar
+    if: ${{ !cancelled() && needs.editar.result != 'skipped' && inputs.atrasos == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
+      - run: python3 -m pip install --quiet pyyaml
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: corte-*-${{ github.run_id }}
+          path: baixados
+      - name: Juntar os manifestos dos cortes
+        run: python3 -I scripts/juntar_manifestos.py baixados --saida entrega/manifesto.json
+      - name: Entregar ao Dropbox (pasta do app, para a Muse)
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RCLONE_CONF:-}" ]; then
+            echo "::warning::Segredo RCLONE_CONF ausente; entrega ao Dropbox pulada."
+            exit 0
+          fi
+          umask 077
+          RC="$RUNNER_TEMP/rc"; mkdir -p "$RC"
+          trap 'rm -rf "$RC"' EXIT
+          printf '%s\n' "$RCLONE_CONF" > "$RC/rclone.conf"
+          curl -fsSL https://downloads.rclone.org/rclone-current-linux-amd64.zip -o "$RC/rclone.zip"
+          unzip -q -o "$RC/rclone.zip" -d "$RC/bin"
+          export PATH="$(dirname "$(ls "$RC"/bin/*/rclone)"):$PATH"
+          export RCLONE_CONFIG="$RC/rclone.conf"
+          python3 -I scripts/entregar_dropbox.py --manifesto entrega/manifesto.json --saida entrega/entrega.txt
+          { echo '## Entrega ao Dropbox'; echo '```'; cat entrega/entrega.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar o resumo para o aviso
+        if: ${{ always() }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os
+          os.makedirs("entrega", exist_ok=True)
+          m = json.load(open("entrega/manifesto.json", encoding="utf-8")) if os.path.exists("entrega/manifesto.json") else []
+          with open("entrega/cortes.txt", "w", encoding="utf-8") as f:
+              f.write(f"{'id':>3} {'dur':>5}  título\n")
+              for c in m:
+                  f.write(f"{c['id']:>3} {c['duracao_s']:>5}  {c['titulo']}\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: resumo-entrega-${{ github.run_id }}
+          path: |
+            entrega/cortes.txt
+            entrega/entrega.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+  avisar:
+    needs: [editar, entregar]
+    if: ${{ always() && inputs.issue != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: resumo-entrega-${{ github.run_id }}
+          path: resumo
+      - name: Avisar na issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ inputs.issue }}
+          EDITAR: ${{ needs.editar.result }}
+          ENTREGAR: ${{ needs.entregar.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [[ "$ISSUE" =~ ^[0-9]+$ ]] || exit 0
+          {
+            if [ "$EDITAR" = "success" ]; then
+              echo "Cortes editados. Baixe pelos artefatos \`corte-<número>-${GITHUB_RUN_ID}\` (ficam 14 dias): $RUN_URL"
+            else
+              echo "A edição terminou com status \`$EDITAR\` (algum corte pode ter falhado). Veja o log: $RUN_URL"
+            fi
+            if [ -s resumo/cortes.txt ]; then echo; echo '```'; cat resumo/cortes.txt; echo '```'; fi
+            if [ -s resumo/entrega.txt ]; then echo; echo "Entregues na pasta do Dropbox para a Muse programar:"; echo '```'; cat resumo/entrega.txt; echo '```'
+            elif [ "$ENTREGAR" != "success" ]; then echo; echo "A entrega ao Dropbox não terminou (status \`$ENTREGAR\`)."; fi
+          } > aviso.md
+          gh issue comment "$ISSUE" --body-file aviso.md

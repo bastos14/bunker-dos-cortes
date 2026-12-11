@@ -15,6 +15,13 @@ marca_dagua_propria:
 publicacao:
   max_cortes_por_dia_por_rede: 4       # regras 22/26: evitar volume artificial; ajustável
   intervalo_minimo_entre_posts_min: 90
+entrega:                 # Entrega ao Dropbox (pasta do app) para a Muse programar nas redes
+  remote: dropbox        # nome do remote no rclone (segredo RCLONE_CONF)
+  pasta_muse: "Bunker de Cortes"   # dentro da pasta do app; a Muse lê daqui
+  agenda_pasta: "_agenda"          # horários já usados (fora da pasta da Muse)
+  fuso: America/Sao_Paulo
+  horarios: ["12:00", "15:00", "18:00", "21:00"]   # no máx. max_cortes_por_dia_por_rede e >= 90 min entre si
+  antecedencia_min: 180            # só agenda para daqui a pelo menos 3 h
 dedupe:
   mesma_plataforma_trecho_repetido: bloquear   # regra 15
 redes_de_saida: [tiktok, shorts]       # Facebook NUNCA (Creator Fast Track)
