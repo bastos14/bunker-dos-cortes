@@ -90,8 +90,9 @@ jobs:
         run: |
           mkdir -p w
           yt-dlp --no-playlist --quiet --progress --download-sections "*${INICIO}-$((INICIO+DURACAO))" \
-            -f "best[height<=360]/worst" --merge-output-format mp4 -o "w/video.%(ext)s" "$VOD_URL"
+            -f "b[height<=360]/b[height<=480]/b/bv*[height<=360]+ba/worst" --merge-output-format mp4 -o "w/video.%(ext)s" "$VOD_URL"
           ls -lh w
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -of csv=p=0 w/video.mp4 || true
       - name: Chat (melhor esforço)
         continue-on-error: true
         env:
@@ -103,7 +104,7 @@ jobs:
           if [[ "$VOD_URL" == *kick.com/* ]]; then
             SLUG=$(echo "$VOD_URL" | sed -E 's#.*kick.com/([^/]+)/.*#\1#')
             python3 scripts/chat_kick.py --slug "$SLUG" --vod-timestamp "$VOD_TS" --inicio "$INICIO" \
-              --duracao "$DURACAO" --out w/chat.json | grep -E '^chat(: ok| t_min)' || true
+              --duracao "$DURACAO" --out w/chat.json | grep -E '^chat(: ok| t_min| passo)' || true
           fi
       - name: Picos e prévias
         env:
@@ -148,7 +149,7 @@ jobs:
         with:
           name: galeria-${{ github.run_id }}
           path: galeria
-          retention-days: 3
+          retention-days: 14
       - name: Abrir a issue de aprovação (o aviso chega no app do GitHub)
         env:
           GH_TOKEN: ${{ github.token }}

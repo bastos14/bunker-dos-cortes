@@ -3,9 +3,10 @@
 import json, sys
 dur_vod, ini, dur, bloco = (float(x) for x in sys.argv[1:5])
 fim = min(ini + dur, dur_vod) if dur > 0 and dur_vod else (dur_vod or ini + dur)
+SOBRE = float(sys.argv[5]) if len(sys.argv) > 5 else 150
 blocos, t, i = [], ini, 0
 while t < fim - 20:
-    d = min(bloco, fim - t)
+    d = min(bloco + SOBRE, fim - t)   # sobreposição: assunto na fronteira entre blocos aparece inteiro em um deles
     blocos.append({"i": i, "inicio": int(t), "duracao": int(d)})
     t += bloco; i += 1
 print(json.dumps({"include": blocos}))

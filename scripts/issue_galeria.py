@@ -37,7 +37,7 @@ def main():
 
 VOD: {limpa(meta.get('vod', ''), 200)}
 Candidatos: {len(picos)}
-Galeria para assistir: [execução {limpa(meta.get('run', ''), 20)}]({a.run_url}) (artefato `galeria-{limpa(meta.get('run', ''), 20)}`, expira em cerca de 3 dias)
+Galeria para assistir: [execução {limpa(meta.get('run', ''), 20)}]({a.run_url}) (artefato `galeria-{limpa(meta.get('run', ''), 20)}`, expira em 14 dias)
 
 {chr(10).join(linhas)}
 

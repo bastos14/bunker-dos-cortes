@@ -1,4 +1,5 @@
 # Fase 3: edição final dos cortes aprovados na galeria (tela dividida, frase, marca d'água, legenda).
+# Um job por corte, em paralelo; cada corte sai em seu próprio artefato (corte-<id>-<run_id>).
 name: Fase 3 - Edição final
 
 on:
@@ -9,8 +10,14 @@ on:
         required: true
         type: string
       galeria_run:
-        description: "run_id da galeria (artefato galeria-<run_id>)"
-        required: true
+        description: "run_id da galeria (artefato galeria-<run_id>); ignorado se 'trechos' for preenchido"
+        required: false
+        default: "0"
+        type: string
+      trechos:
+        description: "Alternativa à galeria: trechos inicio-fim em segundos do VOD, separados por vírgula (ex: 11460-11495,21474-21509)"
+        required: false
+        default: ""
         type: string
       aprovados:
         description: "ids aprovados separados por vírgula, ou 'todos'"
@@ -20,6 +27,19 @@ on:
         description: "id do streamer em streamers.yaml"
         default: "allanstag"
         type: string
+      atrasos:
+        description: "Calibração de sincronia: lista de audio_atraso_s (ex: -0.3,-0.15,0,0.15,0.3). Vazio = corte normal"
+        default: ""
+        type: string
+      com_logo:
+        description: "Teste: encaixar a logo Modo Gamer BR (true/false). Para publicar só com autorização da organização."
+        default: "false"
+        type: string
+      modo:
+        description: "Layout: gta (câmera em cima + jogo embaixo) ou irl (quadro inteiro sobre fundo desfocado)"
+        default: "gta"
+        type: choice
+        options: [gta, irl]
       altura_max:
         description: "Altura máxima do vídeo (1080 = final; 480 = teste rápido)"
         default: "1080"
@@ -35,21 +55,16 @@ permissions:
   issues: write
 
 jobs:
-  editar:
+  plano:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 10
+    outputs:
+      matriz: ${{ steps.m.outputs.matriz }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
-      - name: Dependências
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          python3 -m pip install --quiet -r requirements.txt
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface
-          key: whisper-medium-v1
+        with: { python-version: "3.12" }
+      - run: python3 -m pip install --quiet "yt-dlp[default,curl-cffi]" pyyaml
       - name: GATE de permissão
         env:
           VOD_URL: ${{ inputs.vod_url }}
@@ -58,29 +73,105 @@ jobs:
           yt-dlp --no-playlist --dump-single-json --no-download "$VOD_URL" > info.json
           read TS DUR < <(python3 -I scripts/vod_info.py info.json)
           python3 -I scripts/gate.py --id "$STREAMER" --vod-timestamp "$TS"
+      - name: Anti-repeticao (regra 15)
+        if: ${{ inputs.trechos != '' }}
+        env:
+          VOD_URL: ${{ inputs.vod_url }}
+          TRECHOS: ${{ inputs.trechos }}
+        run: python3 -I scripts/historico.py check --vod "$VOD_URL" --trechos "$TRECHOS"
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.trechos == '' }}
         with:
           name: galeria-${{ inputs.galeria_run }}
           path: galeria
           run-id: ${{ inputs.galeria_run }}
           github-token: ${{ github.token }}
-      - name: Editar cortes
+      - name: Montar matriz (um corte por job)
+        id: m
+        env:
+          APROVADOS: ${{ inputs.aprovados }}
+          TRECHOS: ${{ inputs.trechos }}
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          if os.environ["TRECHOS"].strip():
+              ids = list(range(1, len(os.environ["TRECHOS"].split(",")) + 1))
+          else:
+              ids = [p["id"] for p in json.load(open("galeria/picos_final.json", encoding="utf-8"))["top"]]
+          a = os.environ["APROVADOS"].strip().lower()
+          if a != "todos":
+              ok = {int(x) for x in a.split(",") if x.strip()}
+              ids = [i for i in ids if i in ok]
+          print("matriz=" + json.dumps({"id": ids}))
+          PY
+
+  editar:
+    needs: plano
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJson(needs.plano.outputs.matriz) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
+      - name: Dependências
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          mkdir -p ~/.fonts && cp assets/fonts/*.ttf ~/.fonts/ && fc-cache -f
+          python3 -m pip install --quiet -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-medium-v1
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.trechos == '' }}
+        with:
+          name: galeria-${{ inputs.galeria_run }}
+          path: galeria
+          run-id: ${{ inputs.galeria_run }}
+          github-token: ${{ github.token }}
+      - name: Editar corte ${{ matrix.id }}
         env:
           VOD_URL: ${{ inputs.vod_url }}
-          APROVADOS: ${{ inputs.aprovados }}
+          ID: ${{ matrix.id }}
           STREAMER: ${{ inputs.streamer }}
           ALTURA: ${{ inputs.altura_max }}
+          ATRASOS: ${{ inputs.atrasos }}
+          COM_LOGO: ${{ inputs.com_logo }}
+          MODO: ${{ inputs.modo }}
+          TRECHOS: ${{ inputs.trechos }}
         run: |
           set -o pipefail
-          python3 scripts/editar.py --picos galeria/picos_final.json --aprovados "$APROVADOS" \
-            --vod "$VOD_URL" --streamer "$STREAMER" --altura-max "$ALTURA" --saida cortes | tee resumo.txt
-          { echo '## Fase 3 — cortes editados'; echo '```'; tail -n +1 resumo.txt | grep -v '^==' ; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          du -sh cortes
+          python3 scripts/editar.py --picos galeria/picos_final.json --aprovados "$ID" \
+            --vod "$VOD_URL" --streamer "$STREAMER" --altura-max "$ALTURA" --atrasos="$ATRASOS" --trechos="$TRECHOS" --modo "$MODO" \
+            $([ "$COM_LOGO" = "true" ] && echo --com-logo) --saida cortes | tee resumo.txt
+          { echo "## Corte $ID"; echo '```'; grep -v '^==' resumo.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: cortes-${{ github.run_id }}
+          name: corte-${{ matrix.id }}-${{ github.run_id }}
           path: cortes
-          retention-days: 7
+          retention-days: 14
+
+  entregar:
+    # Roda depois de todos os cortes (mesmo que algum tenha falhado) e entrega ao Dropbox os que ficaram prontos.
+    needs: editar
+    if: ${{ !cancelled() && needs.editar.result != 'skipped' && inputs.atrasos == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
+      - run: python3 -m pip install --quiet pyyaml
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: corte-*-${{ github.run_id }}
+          path: baixados
+      - name: Juntar os manifestos dos cortes
+        run: python3 -I scripts/juntar_manifestos.py baixados --saida entrega/manifesto.json
       - name: Entregar ao Dropbox (pasta do app, para a Muse)
         env:
           RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
@@ -98,21 +189,59 @@ jobs:
           unzip -q -o "$RC/rclone.zip" -d "$RC/bin"
           export PATH="$(dirname "$(ls "$RC"/bin/*/rclone)"):$PATH"
           export RCLONE_CONFIG="$RC/rclone.conf"
-          python3 -I scripts/entregar_dropbox.py --manifesto cortes/manifesto.json --saida entrega.txt
-          { echo '## Entrega ao Dropbox'; echo '```'; cat entrega.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python3 -I scripts/entregar_dropbox.py --manifesto entrega/manifesto.json --saida entrega/entrega.txt
+          { echo '## Entrega ao Dropbox'; echo '```'; cat entrega/entrega.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar o resumo para o aviso
+        if: ${{ always() }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os
+          os.makedirs("entrega", exist_ok=True)
+          m = json.load(open("entrega/manifesto.json", encoding="utf-8")) if os.path.exists("entrega/manifesto.json") else []
+          with open("entrega/cortes.txt", "w", encoding="utf-8") as f:
+              f.write(f"{'id':>3} {'dur':>5}  título\n")
+              for c in m:
+                  f.write(f"{c['id']:>3} {c['duracao_s']:>5}  {c['titulo']}\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: resumo-entrega-${{ github.run_id }}
+          path: |
+            entrega/cortes.txt
+            entrega/entrega.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
+  avisar:
+    needs: [editar, entregar]
+    if: ${{ always() && inputs.issue != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: resumo-entrega-${{ github.run_id }}
+          path: resumo
       - name: Avisar na issue
-        if: ${{ always() && inputs.issue != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE: ${{ inputs.issue }}
-          STATUS: ${{ job.status }}
+          EDITAR: ${{ needs.editar.result }}
+          ENTREGAR: ${{ needs.entregar.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [[ "$ISSUE" =~ ^[0-9]+$ ]] || exit 0
-          if [ "$STATUS" = "success" ]; then
-            { echo "Cortes editados. Baixe pelo artefato \`cortes-${GITHUB_RUN_ID}\` (fica 7 dias): $RUN_URL"; echo; echo '```'; grep -v '^==' resumo.txt | head -n 40; echo '```'; if [ -s entrega.txt ]; then echo; echo "Entregues na pasta do Dropbox para a Muse programar:"; echo '```'; cat entrega.txt; echo '```'; fi; } > aviso.md
-          else
-            echo "A edição terminou com status \`$STATUS\`. Veja o log: $RUN_URL" > aviso.md
-          fi
+          {
+            if [ "$EDITAR" = "success" ]; then
+              echo "Cortes editados. Baixe pelos artefatos \`corte-<número>-${GITHUB_RUN_ID}\` (ficam 14 dias): $RUN_URL"
+            else
+              echo "A edição terminou com status \`$EDITAR\` (algum corte pode ter falhado). Veja o log: $RUN_URL"
+            fi
+            if [ -s resumo/cortes.txt ]; then echo; echo '```'; cat resumo/cortes.txt; echo '```'; fi
+            if [ -s resumo/entrega.txt ]; then echo; echo "Entregues na pasta do Dropbox para a Muse programar:"; echo '```'; cat resumo/entrega.txt; echo '```'
+            elif [ "$ENTREGAR" != "success" ]; then echo; echo "A entrega ao Dropbox não terminou (status \`$ENTREGAR\`)."; fi
+          } > aviso.md
           gh issue comment "$ISSUE" --body-file aviso.md

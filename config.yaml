@@ -4,14 +4,14 @@ campanha:
   marca_dagua_texto: "kick.com/allanstag"   # obrigatória, o corte todo, legível
   idioma_textos: pt-BR                 # regra 12: sem títulos/hashtags em outro idioma
 corte:
-  duracao_min_s: 20
-  duracao_max_s: 45
+  duracao_min_s: 15
+  duracao_max_s: 120
   formato: "9:16"
-# REGRA 17: qualquer marca/logo sobreposto precisa de autorização prévia da organização.
-# Fica DESLIGADA nos cortes do campeonato até o Gabriel receber o OK do administrador.
+# REGRA 17: marca/logo sobreposto exige autorização da organização. LIGADA em 2026-12-07 por decisão do Gabriel
+# ("vai ser com logo, sem problemas"); a responsabilidade pela autorização é dele. Para voltar ao modo sem logo: ativa: false.
 marca_dagua_propria:
-  arquivo: assets/logo.png             # "Modo Gamer BR", centralizada na divisória
-  ativa: false
+  arquivo: assets/logo.png             # "Modo Gamer BR", encaixada na faixa do título
+  ativa: false                       # DESLIGADA em 2026-12-08 por decisão do Gabriel (layout só com a frase; sem logo e sem barra)
 publicacao:
   max_cortes_por_dia_por_rede: 4       # regras 22/26: evitar volume artificial; ajustável
   intervalo_minimo_entre_posts_min: 90
@@ -28,9 +28,19 @@ redes_de_saida: [tiktok, shorts]       # Facebook NUNCA (Creator Fast Track)
 narracao:
   ativa: false                         # voz sintética: manter OFF no campeonato (regra 14, a confirmar)
 picos:
-  janela_s: 35            # tamanho da janela candidata (dentro de 20-45 s)
+  janela_s: 24            # cortes curtos: o Studio mostrou tempo médio de 7-12 s em vídeos de 36-41 s
   passo_s: 5
   top_n: 10
+  longo:                  # assunto que se alonga vira corte de 1-2 min (decisão do Gabriel, 2026-12-07)
+    ativo: true
+    max_s: 120
+    pre_s: 8              # segundos de preparação antes do pico (contexto do momento)
+    pos_s: 5              # segundos de desfecho depois
+    snap_s: 12            # início/fim se alinham ao limite de frase mais próximo (até 12 s)
+    min_s: 50             # só vira 'longo' se a sequência alta tiver pelo menos isso
+    min_ratio: 0.7        # janelas vizinhas com nota >= 70% do pico entram no corte
+    min_nota: 50          # pico com nota abaixo disso nunca estende (nota vai de 0 a 100)
+    min_vizinha: 35       # vizinha com nota abaixo disso nunca entra
   whisper_modelo: small
   pesos_com_chat:  {chat: 0.35, audio: 0.30, texto: 0.35}
   pesos_sem_chat:  {audio: 0.45, texto: 0.55}
@@ -38,15 +48,64 @@ picos:
     2: [caralho, "meu deus", "não acredito", socorro, "que isso", "o que é isso", "não pode ser", "pelo amor", "que absurdo", "morri", "kkkk", "haha", rsrs]
     0.5: [mano, nossa, olha, gente, uau, eita, sério]
     1: ["ai não", "ferrou", "fui preso", "polícia", "perseguição", "tiro", "morreu", "roubo", "assalto", "bateu", "explodiu", "aí sim", "ganhei", "perdi", "mentira"]
+  # ---- filtro das REGRAS (Fase 2): janela com estes termos na fala (inclui o áudio do jogo) nunca entra ----
+  bloqueio:
+    sexual: ["rola\\b", "chupar", "chupa\\b", "transa", "sexo", "sexual", "peito", "bunda", "buceta", "pica\\b", "punheta", "tesao", "estupr"]
+    drogas: ["cocain", "maconha", "droga", "crack", "heroin", "cheirar", "baseado", "lsd", "metanfet", "overdose", "traficante", "trafico"]
+    apostas: ["aposta", "apostar", "bet\\b", "bet365", "cassino", "tigrinho", "jogo do bicho", "blaze", "roleta", "cupom", "codigo promocional"]
+    marcas_links: ["instagram", "tiktok", "youtube", "facebook", "twitter", "whatsapp", "link na bio", "\\.com", "ifood", "uber", "nike"]
+    sensivel: ["suicid", "nazi", "hitler", "racis", "viado", "bicha", "macaco", "politic", "bolsonaro", "lula", "trump"]
+  palavrao: ["caralh", "porra", "fod", "fud", "put[ao]", "merda", "cacete", "cuzao", "viado", "otario", "arrombad"]
+  palavrao_max: 2
+  movimento_percentil_min: 30
+  movimento_penalidade: 0.6
 edicao:                   # Fase 3 (layout 9:16: streamer em cima, jogo embaixo)
   largura: 1080
   altura: 1920
-  topo_altura: 768        # px da área da câmera (40%); o resto (1152) é o jogo
+  topo_altura: 608        # px da área da câmera (câmera inteira 16:9 em 1080 px de largura); o resto é o jogo
+  censurar_palavroes: true  # legenda queimada esconde palavrão (C******); o áudio original não é alterado
+  audio_atraso_s: 0       # ajuste fino de sincronia: + atrasa o áudio, - adianta
   whisper_modelo_legenda: medium
   legenda_palavras_por_bloco: 3
-  legenda_cor_destaque: "00FFFF"   # amarelo (BGR no ASS)
-  legenda_margem_inferior: 420     # px do rodapé (zona livre da interface do TikTok/Shorts)
+  legenda_cor_destaque: "3CC9FF"   # amarelo pôr do sol #FFC93C (BGR no ASS)
+  paleta:                          # kit do perfil @modogamerbr (RGB hex)
+    fundo: "0B0714"
+    rosa: "FF2E88"
+    ciano: "19E3FF"
+    amarelo: "FFC93C"
+    roxo: "2A0F4D"
+  paleta_bgr: {rosa: "882EFF"}     # mesma cor no formato BGR do ASS (sombra do título)
+  faixa: false                     # sem barra preta no meio: só a frase curta, com contorno, sobre o vídeo (2026-12-08)
+  frase_contorno: 9                # contorno preto grosso para a frase não sumir em cima da imagem
+  frase_max_linhas: 2
+  frase_larg_linha: 16
+  faixa_altura: 230                # (só vale com faixa: true; também define o espaço do título acima do vídeo no modo cheio)                # faixa do título na divisória (px)
+  logo_largura: 200
+  frase_tamanho: 180
+  frase_entrelinha: 68
+  frase_sombra: 7
+  legenda_margem_inferior: 520     # legenda centrada em y~1360 de 1920 (posição aprovada pelo Gabriel em 2026-12-08); fora da interface do app     # px do rodapé (zona livre da interface do TikTok/Shorts)
   marca_dagua_y: 170               # px do topo; texto kick.com/allanstag, o corte todo
-  frase_max_palavras: 8
+  frase_max_palavras: 5
   fonte: "DejaVu Sans"
   crf: 20
+edicao_irl:               # modo irl (lives de rua/viagem): quadro 16:9 inteiro centralizado sobre fundo desfocado
+  cheio_altura: 810       # sem minicâmera: quadro ampliado 4:3 (1080x810); corta 12,5% de cada lado
+  cheio_fundo: preto             # fundo atrás do 16:9 inteiro: "preto" (decisão 2026-12-08) ou "desfocado"
+  cheio_formato: "16:9"          # sem minicâmera: quadro 16:9 INTEIRO (sem cortar as laterais); "4:3" = ampliado e cortado
+  cheio_altura_semfaixa: 1000   # só vale com cheio_formato "4:3"
+  video_y_semfaixa: 520          # abaixo da faixa borrada onde fica a frase (a frase não cobre o rosto)
+  frase_y_cheio: 380             # centro da frase nos trechos sem minicâmera (faixa desfocada acima do vídeo)
+  cheio_x: 0.5            # posição do recorte lateral (0 = esquerda, 0.5 = centro, 1 = direita)
+  video_y: 535            # topo do vídeo (px). Faixa do título acima dele; legenda abaixo, na zona livre da interface
+  marca_dagua_y: 215      # marca d'água do campeonato, acima da faixa (fora da barra superior do app)
+  desfoque: "8:3"         # boxblur do fundo (feito em 1/4 da resolução)
+  brilho: -0.12
+  pip_topo: 608           # altura da minicâmera ampliada quando há minicâmera (resto = cena principal)
+  minicam:                # calibrado pelo print da live (frações do quadro inteiro)
+    x: 0.0102             # borda esquerda
+    y: 0.577              # borda de cima
+    borda_dir: 0.41       # borda direita (o detector procura +-1,5% em volta e usa a posição medida)
+    borda_base: 0.978     # borda de baixo (live do sumô: 0,978; print do carro: 0,966; procura +-2%)
+    pad: 0.004            # margem interna para não pegar a moldura
+    cena_x: 0.412         # a cena principal embaixo usa o que está à direita da minicâmera

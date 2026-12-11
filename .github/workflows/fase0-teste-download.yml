@@ -34,6 +34,27 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
           python3 -m pip install --quiet --upgrade yt-dlp twitch-dl
 
+      - name: Amostra de video do YouTube (teste de bloqueio)
+        if: ${{ contains(inputs.vod_url, 'youtu') }}
+        continue-on-error: true
+        env:
+          URL: ${{ inputs.vod_url }}
+          INICIO: ${{ inputs.inicio_seg }}
+          DURACAO: ${{ inputs.duracao_seg }}
+        run: |
+          mkdir -p yt
+          yt-dlp --no-playlist -F "$URL" 2>&1 | tail -12 | tee yt/formatos.txt
+          yt-dlp --no-playlist -f "b[height<=360]/worst" --download-sections "*${INICIO}-$((INICIO+DURACAO))" -o yt/amostra.mp4 "$URL" 2>&1 | tail -8 | tee yt/download.txt
+          yt-dlp --no-playlist --skip-download --write-auto-subs --sub-langs "pt.*" --sub-format vtt -o yt/legenda "$URL" 2>&1 | tail -3 || true
+          ls -la yt
+      - name: Guardar amostra do YouTube
+        if: ${{ contains(inputs.vod_url, 'youtu') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: yt-amostra
+          path: yt
+          if-no-files-found: warn
+          retention-days: 3
       - name: Baixar trecho e reportar
         env:
           VOD_URL: ${{ inputs.vod_url }}
