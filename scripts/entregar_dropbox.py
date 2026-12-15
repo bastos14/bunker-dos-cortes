@@ -17,6 +17,8 @@ Sem RCLONE_CONFIG e sem --dry-run, avisa e sai sem fazer nada (código 0)."""
 import argparse, datetime as dt, json, os, re, shutil, subprocess, sys, unicodedata
 from zoneinfo import ZoneInfo
 import yaml
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from validar_proporcao import garantir, tabela
 
 NOME_REDE = {"tiktok": "TikTok", "shorts": "YouTube"}
 FORMATO = "Vídeo"
@@ -102,6 +104,7 @@ def main():
     cfg = yaml.safe_load(open(a.config, encoding="utf-8"))
     st = yaml.safe_load(open(a.streamers, encoding="utf-8"))["streamers"][a.streamer]
     camp, ent = cfg["campanha"], cfg["entrega"]
+    larg, alt = cfg["edicao"]["largura"], cfg["edicao"]["altura"]
     redes = cfg["redes_de_saida"]
     for r in redes:
         if r not in NOME_REDE:
@@ -134,14 +137,28 @@ def main():
     agenda = json.load(open(ag_local, encoding="utf-8")) if os.path.exists(ag_local) else {}
 
     linhas, usados = [], set(agenda.get("_nomes", []))
+    conferencia, reprovados = [], []
     try:
         for c in sorted(cortes, key=lambda x: x["id"]):
+            # Trava de proporção: 1080x1920, SAR 1:1, DAR 9:16 (contêiner e bitstream). Reprovado = não entrega,
+            # nem em nenhuma rede. Tenta consertar sem reencodar (numa cópia) e confere de novo.
+            copia = os.path.join(trab, f"conferido_{c['id']:02d}.mp4")
+            shutil.copy(c["arquivo"], copia)
+            try:
+                ok, d, fix = garantir(copia, larg, alt)
+            except Exception as e:   # ffprobe/ffmpeg falhou: arquivo ilegível também não segue
+                ok, d, fix = False, {"largura": "?", "altura": "?", "sar": "?", "dar": "?", "sar_bitstream": str(e)[:13]}, False
+            conferencia.append((os.path.basename(c["arquivo"]), d, ok, fix))
+            if not ok:
+                reprovados.append(c["id"])
+                print(f"::error::corte {c['id']:02d} reprovado na proporção; NÃO entregue.")
+                continue
             for rede_id in redes:
                 ocupados = set(agenda.get(rede_id, []))
                 quando = proximos_slots(ocupados, ent["horarios"], agora, 1, tz)[0]
                 base = nome_base(rede_id, quando, c["titulo"], usados)
                 mp4, txt = os.path.join(trab, base + ".mp4"), os.path.join(trab, base + ".txt")
-                shutil.copy(c["arquivo"], mp4)
+                shutil.copy(copia, mp4)
                 open(txt, "w", encoding="utf-8").write(monta_txt(rede_id, c, quando, camp, st))
                 if a.dry_run:
                     destino = os.path.join(a.dry_run, pasta_muse)
@@ -165,9 +182,13 @@ def main():
         shutil.rmtree(trab, ignore_errors=True)
 
     resumo = "Entregue em Dropbox (pasta do app, 'Bunker de Cortes'):\n" + "\n".join(linhas) + "\n"
+    if conferencia:
+        resumo += "\nConferência de proporção (esperado 1080x1920, SAR 1:1, DAR 9:16):\n" + tabela(conferencia) + "\n"
+    if reprovados:
+        resumo += "\nNÃO ENTREGUES (reprovados na proporção): cortes " + ", ".join(f"{i:02d}" for i in reprovados) + "\n"
     open(a.saida, "w", encoding="utf-8").write(resumo)
     print(resumo)
-    return 0
+    return 1 if reprovados else 0
 
 
 if __name__ == "__main__":

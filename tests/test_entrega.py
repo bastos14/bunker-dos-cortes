@@ -10,6 +10,23 @@ CAMP = {"hashtag_obrigatoria": "#allanstag", "marca_dagua_texto": "kick.com/alla
 ST = {"nome": "Allan Stag", "canal": "https://kick.com/allanstag"}
 
 
+def _faz_video(caminho, size="1080x1920", sar="1"):
+    """Vídeo de teste de 1 s (real, para o ffprobe) com o tamanho e o SAR pedidos."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=s={size}:d=1:r=30",
+                    "-vf", f"setsar={sar}", "-c:v", "libx264", "-pix_fmt", "yuv420p", caminho], check=True)
+
+
+def _entrega(d, videos):
+    man = [{"id": i, "arquivo": v, "vod": "https://kick.com/x", "inicio_s": 5, "fim_s": 40,
+            "frase": "olha isso", "titulo": "Olha isso #allanstag"} for i, v in enumerate(videos, 1)]
+    mpath = os.path.join(d, "manifesto.json"); json.dump(man, open(mpath, "w", encoding="utf-8"))
+    saida = os.path.join(d, "dropbox")
+    r = subprocess.run([sys.executable, "-I", "scripts/entregar_dropbox.py", "--manifesto", mpath,
+                        "--dry-run", saida, "--saida", os.path.join(d, "r.txt")], cwd=RAIZ, capture_output=True, text=True)
+    pasta = os.path.join(saida, "Bunker de Cortes")
+    return r, sorted(os.listdir(pasta)) if os.path.isdir(pasta) else [], open(os.path.join(d, "r.txt"), encoding="utf-8").read() if os.path.exists(os.path.join(d, "r.txt")) else ""
+
+
 class Entrega(unittest.TestCase):
     def test_slug(self):
         self.assertEqual(slug_titulo("Ele não acreditou no que viu #allanstag"), "EleNaoAcreditouNoQueViu")
@@ -49,8 +66,7 @@ class Entrega(unittest.TestCase):
             man = []
             for i in (1, 2):
                 v = os.path.join(d, f"corte_{i:02d}.mp4")
-                with open(v, "wb") as fh:
-                    fh.write(b"x" * 10)
+                _faz_video(v)
                 man.append({"id": i, "arquivo": v, "vod": "https://kick.com/x", "inicio_s": 5, "fim_s": 40,
                             "frase": "olha isso", "titulo": "Olha isso #allanstag"})
             mpath = os.path.join(d, "manifesto.json"); json.dump(man, open(mpath, "w", encoding="utf-8"))
@@ -68,6 +84,29 @@ class Entrega(unittest.TestCase):
                 ag = json.load(fh)
             self.assertEqual(len(set(ag["tiktok"])), 4)
             self.assertFalse(any(f.startswith("_") for f in arqs))
+
+    def test_sar_errado_e_consertado_antes_de_entregar(self):
+        # defeito de 15/12/2026: 1080x1920 com SAR 256:81 (DAR 16:9) vira vídeo horizontal no YouTube
+        from validar_proporcao import sonda, aprovado
+        with tempfile.TemporaryDirectory() as d:
+            ruim = os.path.join(d, "ruim.mp4"); _faz_video(ruim, sar="256/81")
+            self.assertFalse(aprovado(sonda(ruim)))
+            r, arqs, resumo = _entrega(d, [ruim])
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            mp4s = [f for f in arqs if f.endswith(".mp4")]
+            self.assertEqual(len(mp4s), 2)
+            for f in mp4s:
+                self.assertTrue(aprovado(sonda(os.path.join(d, "dropbox", "Bunker de Cortes", f))), f)
+            self.assertIn("APROVADO (corrigido)", resumo)
+
+    def test_resolucao_errada_e_bloqueada(self):
+        with tempfile.TemporaryDirectory() as d:
+            bom = os.path.join(d, "bom.mp4"); _faz_video(bom)
+            horiz = os.path.join(d, "horizontal.mp4"); _faz_video(horiz, size="1920x1080")
+            r, arqs, resumo = _entrega(d, [bom, horiz])
+            self.assertEqual(r.returncode, 1)                       # a execução falha: não passa em silêncio
+            self.assertEqual(len([f for f in arqs if f.endswith(".mp4")]), 2)   # só o bom (2 redes) foi entregue
+            self.assertIn("REPROVADO", resumo); self.assertIn("NÃO ENTREGUES", resumo)
 
     def test_sem_segredo_nao_faz_nada(self):
         env = {k: v for k, v in os.environ.items() if k != "RCLONE_CONFIG"}
