@@ -6,6 +6,7 @@ import argparse, json, os, re, subprocess, sys, textwrap
 import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from picos import le_audio, compila_gatilhos, pontos_texto
+from validar_proporcao import garantir
 
 def ass_t(t):
     t = max(t, 0); h, r = divmod(t, 3600); m, s = divmod(r, 60)
@@ -439,11 +440,15 @@ def renderiza(video, ass, saida, lay, ed, logo, inicio_s=0, max_s=None, vod="", 
         lw = ed.get("logo_largura", 200)
         ent += ["-i", logo]
         g += f";[1:v]scale={lw}:{lw}:flags=lanczos[l];[v][l]overlay=44:{top}-h/2[v]"
-    g += f";[v]ass={ass}[o]"
+    g += f";[v]ass={ass},setsar=1[o]"   # SAR 1:1 em qualquer ramo: a proporção da fonte horizontal não pode vazar
     lim = ["-t", str(max_s)] if max_s else []
     subprocess.run(["ffmpeg", "-v", "error", "-y", *ent, *lim, "-filter_complex", g, "-map", "[o]", "-map", "0:a?",
                     "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", str(ed["crf"]), "-pix_fmt", "yuv420p",
+                    "-bsf:v", "h264_metadata=sample_aspect_ratio=1/1", "-aspect", "9:16",
                     "-af", filtro_audio(ed), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", saida], check=True)
+    ok, d, _ = garantir(saida, W, H)   # confere (e conserta por remux) antes de qualquer entrega
+    if not ok:
+        raise SystemExit(f"::error::{os.path.basename(saida)} reprovado na proporção: {d['largura']}x{d['altura']} SAR {d['sar']} DAR {d['dar']} SAR no bitstream {d['sar_bitstream']} (esperado {W}x{H}, 1:1, 9:16).")
 
 def resolve_modo(arg, streamer):
     """'auto' (padrão) usa o campo 'modo' do streamer em streamers.yaml; sem ele, gta. 'gta'/'irl' forçam o modo."""
